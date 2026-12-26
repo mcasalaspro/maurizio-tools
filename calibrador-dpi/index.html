@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calibrador de DPI</title>
+<meta name="claude:search" content="Jogo de treino de mira que ajuda a calibrar o DPI do mouse. A pessoa faz baterias de cinco testes (alvos, microajustes, rastreamento, lances de xadrez clicando e arrastando) e recebe uma sugestão de DPI com os motivos e dicas para o braço e a mão. Traz um guia ilustrado de postura na mesa. Visual de alvo de arco e flecha, azul, vermelho e dourado. Também chamado de aim trainer, teste de sensibilidade do mouse.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#74cbe2,#0b3a4a);--ink:light-dark(#08161b,#eefaff);--card:light-dark(#fff,#072631);--soft:light-dark(#dff3f9,#12495b);--line:light-dark(#08161b33,#eefaff33);--red:light-dark(#d01f2e,#ff5a62);--redfill:#d8232f;--gold:#ffd33d;--blue:#2fa9c9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-stretch:115%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(24px,3.4vw,34px)}h3{font-size:18px}p{margin:0;max-width:66ch}
+.band{padding:clamp(28px,4vw,56px) max(16px,calc((100vw - 1180px)/2),4vw)}
+.card{background:var(--card)}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;padding:0 18px;border:2px solid var(--ink);background:none;font-weight:700;border-radius:4px;cursor:pointer}
+button.go{background:var(--redfill);border-color:var(--redfill);color:#fff;font-size:18px;min-height:54px;padding:0 26px}
+button.go:hover{background:#b51824}button:not(.go):hover{background:var(--soft)}
+input,select{min-height:46px;padding:0 12px;border:2px solid var(--ink);border-radius:4px;background:var(--card);width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 7px #08161b}
+label{display:flex;flex-direction:column;justify-content:flex-end;font-weight:650;font-size:15px}label>input,label>select{margin-top:4px;font-weight:500}
+.small{font-size:14px}.link{border:0;padding:0;min-height:44px;text-decoration:underline;font-weight:600;text-underline-offset:3px}.link:hover{background:none!important}
+details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="home">
+<style>
+#hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;align-items:center;min-height:min(680px,96vh)}
+#hero h1{font-size:clamp(32px,5vw,52px);max-width:12ch}
+#hero form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0 0;max-width:500px}
+#hero form>.full,#listWrap[hidden]~#sizeWrap{grid-column:1/-1}
+#lead{margin-top:14px;max-width:46ch;font-size:17px}
+#face{position:absolute;right:-14%;top:50%;height:min(112%,60vw);aspect-ratio:1;transform:translateY(-50%);cursor:crosshair;touch-action:manipulation}
+@media(max-width:560px){#hero{grid-template-columns:minmax(0,1fr);padding-top:230px;min-height:0}#face{height:360px;top:30px;right:-70px}#hero form{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="hero">
+ <div>
+  <h1>Calibre o DPI do seu mouse</h1>
+  <p id="lead">Cinco testes, uns três minutos no total, medem como você chega ao alvo. No fim de cada bateria você recebe um DPI para tentar, até achar o seu.</p>
+  <form id="setup">
+   <label>DPI atual do mouse<input id="dpi" type="number" inputmode="numeric" min="100" max="26000" step="1" value="800" required></label>
+   <label>Uso principal<select id="focus"><option value="geral">Equilibrado</option><option value="xadrez">Xadrez online</option><option value="fps">Jogos de tiro</option></select></label>
+   <label>DPIs que o mouse aceita<select id="mode"><option value="50">De 50 em 50</option><option value="list">Só valores fixos</option></select></label>
+   <label id="listWrap" hidden>Valores do mouse<input id="list" value="400, 800, 1600, 3200" autocomplete="off"></label>
+   <label id="themeWrap">Tabuleiro<select id="theme"><option value="verde">Verde</option><option value="madeira">Madeira</option></select></label>
+   <label id="sizeWrap">Tamanho do tabuleiro<select id="bsize"><option value="720">Grande</option><option value="560">Médio</option><option value="400">Pequeno</option></select></label>
+   <button class="go full" id="start">Começar bateria</button>
+   <button type="button" class="link full" id="openRuler" style="text-align:left">Não sei meu DPI: medir com um cartão</button>
+  </form>
+ </div>
+ <svg id="face" viewBox="-100 -100 200 200" role="img" aria-label="Alvo de arco e flecha. Clique para aquecer."></svg>
+</section>
+
+<style>
+#hist table{border-collapse:collapse;width:100%;margin-top:10px}#hist th,#hist td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#hist th{font-size:14px}.x{min-height:44px;border:0;padding:0 8px;text-decoration:underline;font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+.cols ul,.cols ol{margin:12px 0 0;padding-left:20px}.cols li{margin-bottom:8px;max-width:60ch}
+@media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band card" id="hist" hidden>
+ <h2>Suas baterias</h2>
+ <svg class="scale" id="scaleHome" width="100%" height="230" role="img" aria-label="Pontuação por DPI"></svg>
+ <table><thead><tr><th>Quando</th><th>DPI</th><th>Pontos</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+ <button id="wipe" style="margin-top:18px">Apagar tudo e recomeçar</button>
+</section>
+<style>
+#post{background:var(--gold);color:#08161b}#post .g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+#post svg{width:100%;display:block}#post dl{margin:18px 0 0;display:grid;gap:12px}#post dt{font-weight:800;font-size:17px}#post dd{margin:0;max-width:60ch}
+#reach{display:grid;gap:14px;margin-top:16px}#reach div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:4px 24px;align-items:center}
+#reach i{display:block;height:22px;background:#d8232f;border-radius:0 11px 11px 0}#reach p{grid-column:1/-1}
+#post h3{font-size:22px;margin-top:clamp(28px,4vw,48px)}#post a{color:inherit}#post .small{margin-top:20px;max-width:80ch}
+@media(max-width:640px){#post .g{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="post">
+ <h2>Ajuste o corpo antes do DPI</h2>
+ <div class="g">
+  <svg viewBox="0 0 580 450" role="img" aria-label="Pessoa sentada de lado: olhos na altura do topo da tela, ombros soltos, cotovelo entre 90 e 110 graus, punho reto e pés no chão">
+   <path d="M0 432H580" stroke="#08161b" stroke-width="4"/>
+   <g fill="none" stroke="#08161b" stroke-linecap="round" stroke-linejoin="round"><path d="M92 170Q82 260 104 344H232M165 344V404M116 428L165 402 216 428" stroke-width="13"/><path d="M452 288V430" stroke-width="12"/></g>
+   <path d="M286 276H560V290H286z" fill="#08161b"/>
+   <path d="M494 92h16v146h-16zM510 160h14v104h22v12h-60v-12h24z" fill="#08161b"/><path d="M490 96h5v138h-5z" fill="#fff"/>
+   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M148 316H292V404" stroke="#0b3a4a" stroke-width="42"/><path d="M290 418H326" stroke="#08161b" stroke-width="22"/>
+    <path d="M160 172Q140 240 148 308" stroke="#2fa9c9" stroke-width="62"/>
+    <path d="M168 122V146" stroke="#c98a63" stroke-width="24"/>
+    <path d="M168 176L176 262 262 260" stroke="#17809c" stroke-width="29"/><path d="M262 260L318 262" stroke="#c98a63" stroke-width="19"/></g>
+   <circle cx="176" cy="96" r="33" fill="#c98a63"/><path d="M143 100C138 62 168 52 190 60 204 64 210 74 208 82 190 76 172 80 166 98 160 116 146 112 143 100z" fill="#08161b"/><circle cx="197" cy="95" r="3.500" fill="#08161b"/>
+   <path d="M306 276q0-15 18-15h8q16 0 16 15z" fill="#d8232f"/>
+   <path d="M206 94H486" stroke="#d8232f" stroke-width="3" stroke-dasharray="7 7"/>
+   <path d="M173 224A38 38 0 0 1 214 261" fill="none" stroke="#fff" stroke-width="4"/>
+   <g font-size="20" font-weight="700" fill="#08161b"><text x="236" y="76">olhos no topo da tela</text><text x="222" y="152">ombros soltos</text><text x="214" y="218">cotovelo 90° a 110°</text><text x="330" y="246">punho reto</text><text x="346" y="420">pés</text></g>
+   <path d="M216 150L192 164" stroke="#08161b" stroke-width="3"/>
+  </svg>
+  <dl>
+   <div><dt>Cadeira</dt><dd>Pés apoiados e costas no encosto. Suba ou desça até o antebraço ficar quase paralelo ao chão, sem levantar os ombros.</dd></div>
+   <div><dt>Mouse</dt><dd>Perto do corpo e na mesma altura do teclado. Se precisa esticar o braço para alcançar, está longe.</dd></div>
+   <div><dt>Punho e mão</dt><dd>Punho reto, sem apoiá-lo na quina da mesa. Segure o mouse só com a força necessária para ele não escapar.</dd></div>
+   <div><dt>Tela</dt><dd>Bem à frente, a cerca de um braço de distância.</dd></div>
+  </dl>
+ </div>
+ <h3>Que parte do braço mover</h3>
+ <div id="reach">
+  <div><b>Trajeto curto: dedos e mão</b><i style="width:16%"></i><p>Para o acerto final e casas vizinhas no tabuleiro. Antebraço apoiado de leve.</p></div>
+  <div><b>Trajeto médio: antebraço</b><i style="width:52%"></i><p>Gire a partir do cotovelo, com punho e antebraço andando juntos.</p></div>
+  <div><b>Trajeto longo: braço inteiro</b><i style="width:100%"></i><p>Deixe o cotovelo sair do lugar. Se o mouse chegar à borda, levante e recomece do meio do mousepad.</p></div>
+ </div>
+ <p class="small">Faça esses ajustes antes da primeira bateria e mantenha tudo igual depois. Se mudar a cadeira ou o jeito de segurar no meio do caminho, os DPIs deixam de ser comparáveis. Dor, dormência ou formigamento são motivo para parar e procurar um profissional de saúde. A postura segue os guias da <a href="https://ehs.washington.edu/system/files/resources/WorkstationAdjustmentGuidelines.pdf">Universidade de Washington</a> e da <a href="https://osha.gov/etools/computer-workstations/additional-information">OSHA</a>; as dicas de mira são recomendações práticas.</p>
+</section>
+<section class="band card">
+ <div class="cols">
+  <div><h2>Antes de começar</h2><ul>
+   <li><b>Desligue a aceleração.</b> No Windows: Configurações, Mouse, Configurações adicionais, Opções do ponteiro, desmarque “Aprimorar precisão do ponteiro”. No Mac: Ajustes, Mouse, Avançado, desligue “Aceleração do ponteiro”.</li>
+   <li>Use sempre o mesmo mouse, a mesma mesa e a mesma postura. Touchpad não serve.</li>
+   <li>Mantenha a janela e o zoom do navegador iguais em todas as baterias.</li>
+   <li>Se cansar, pare e volte depois: o histórico fica salvo neste navegador.</li></ul></div>
+  <div><h2>De onde vem a sugestão</h2><ul>
+   <li><b>Passar do alvo</b>, tremer perto dele ou escorregar no clique indica DPI alto demais.</li>
+   <li><b>Parar antes</b> em movimentos longos e ficar para trás no rastreamento indica DPI baixo demais.</li>
+   <li><b>A partir da segunda bateria</b>, a comparação entre os DPIs que você já testou pesa mais que esses sinais.</li>
+   <li>É uma estimativa prática, não um laudo: diferenças de até 3% entre dois DPIs contam como empate.</li></ul></div>
+ </div>
+</section>
+</main>
+
+<style>
+#play{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--card);z-index:5;user-select:none;-webkit-user-select:none}
+#hud{display:flex;align-items:center;gap:16px;height:52px;padding:0 16px;background:var(--bg);flex:none}
+#hud b{white-space:nowrap}#bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--redfill)}
+#hud button{min-height:44px;border:0;text-decoration:underline}
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none}
+#stage.aim{cursor:crosshair}
+.tg{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--gold) 0 22%,#d8232f 23% 46%,#2fa9c9 47% 72%,#08161b 73%);pointer-events:none}
+.tg.mini{background:#d8232f}.tg.mini::after{content:"";position:absolute;inset:-14px;border:2px solid var(--line);border-radius:50%}
+.tg.on{outline:4px solid var(--gold);outline-offset:3px}
+.mk{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;border:3px solid var(--red);animation:pop .4s forwards}.mk.ok{border-color:var(--blue)}
+@keyframes pop{to{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
+#intro{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:20px}
+#intro h2{font-size:clamp(28px,5vw,46px)}#intro p{font-size:18px;max-width:44ch}#intro .tip{background:var(--gold);color:#08161b;padding:12px 18px;font-size:16px;border-radius:4px}
+#board{position:absolute;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);left:50%;top:50%;transform:translate(-50%,-50%)}
+#board{--l:#ebecd0;--d:#739552;--hl:#f5f06a;--hd:#bccb39}#board.madeira{--l:#f0d9b5;--d:#b58863;--hl:#e6e07a;--hd:#c9b63c}
+.sq{position:relative;background:var(--l)}.sq.d{background:var(--d)}.sq.from{background:var(--hl)}.sq.d.from{background:var(--hd)}
+.sq.to::after{content:"";position:absolute;inset:4%;border:max(4px,.7vmin) solid #08161b66;border-radius:50%}
+.sq.bad{background:#e8505b!important}.sq svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}.sq svg.drag{z-index:9}
+.sq small{position:absolute;font-size:13px;line-height:1;font-weight:700;color:var(--d);pointer-events:none}.sq.d small{color:var(--l)}.sq .f{right:3px;bottom:3px}.sq .r{left:3px;top:3px}
+</style>
+<div id="play" hidden>
+ <div id="hud"><b id="tname"></b><div id="bar"><i></i></div><button id="quit">Sair (Esc)</button></div>
+ <div id="stage"></div>
+</div>
+
+<style>
+#top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+#verdict{font-size:clamp(32px,5vw,52px)}#why{margin-top:14px;font-size:17px}
+#nextForm{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:22px}#nextForm label{width:190px}
+#paths{width:100%;height:clamp(240px,34vw,380px);display:block}
+.sig{display:grid;grid-template-columns:minmax(0,1.5fr) 90px minmax(0,1.3fr);gap:6px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.sig p{font-size:14px}.sig strong{font-size:20px;font-variant-numeric:tabular-nums;text-align:right}
+.dv{position:relative;height:16px;background:var(--soft)}.dv::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink)}.dv i{position:absolute;top:0;bottom:0;background:var(--redfill)}.dv.up i{background:var(--blue)}
+.ends{display:flex;justify-content:space-between;font-size:14px;font-weight:650}
+.tests{display:grid;gap:14px;margin-top:16px}.tests div.t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.tests .b{grid-column:1/-1;height:12px;background:var(--soft)}.tests .b i{display:block;height:100%;background:var(--ink)}
+.scale{display:block;margin-top:10px;overflow:visible}
+@media(max-width:600px){#top{grid-template-columns:minmax(0,1fr)}.sig{grid-template-columns:minmax(0,1fr) 80px}.sig>:last-child{grid-column:1/-1}.hideS{display:none}}
+</style>
+<main id="res" hidden>
+ <section class="band"><div id="top">
+  <div><h1 id="verdict"></h1><p id="why"></p>
+   <form id="nextForm"><label>DPI da próxima bateria<input id="ndpi" type="number" min="100" max="26000" required></label><button class="go" id="again">Já ajustei, continuar</button></form>
+   <button class="link" id="toHome">Voltar ao início</button></div>
+  <figure style="margin:0"><svg id="paths" role="img" aria-label="Seus movimentos até o alvo, sobrepostos"></svg><figcaption class="small" id="pcap"></figcaption></figure>
+ </div></section>
+ <section class="band card"><h2>O que o seu movimento mostrou</h2>
+  <div class="sig" style="border:0;padding-bottom:0"><span class="hideS"></span><span class="hideS"></span><div class="ends"><span>Aumentar DPI</span><span>Diminuir DPI</span></div></div>
+  <div id="sigs"></div></section>
+<style>#coach{background:var(--gold);color:#08161b}#adv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:20px clamp(20px,4vw,48px);margin-top:18px}#adv p{margin-top:6px}#coach h2+p{margin-top:10px}</style>
+ <section class="band" id="coach"><h2>Ajuste o braço e a mão</h2><p id="advLead"></p><div id="adv"></div></section>
+ <section class="band card"><div class="cols">
+  <div><h2>Desempenho por DPI</h2><svg class="scale" id="scaleRes" width="100%" height="230" role="img" aria-label="Pontuação por DPI"></svg><p class="small" id="scaleNote"></p></div>
+  <div><h2>Esta bateria: <span id="pts"></span> pontos</h2><div class="tests" id="tests"></div></div></div>
+  <details style="margin-top:20px"><summary>Como mudar o DPI</summary><ul>
+   <li>Pelo programa do fabricante (Logitech G Hub, Razer Synapse, SteelSeries GG e outros), que costuma aceitar passos de 50.</li>
+   <li>Pelo botão de DPI do mouse, que alterna valores fixos. Nesse caso escolha “Só valores fixos” no início.</li>
+   <li>Sem nenhum dos dois, mude a velocidade do ponteiro no sistema. O efeito na tela é parecido, mas a caixa de DPI vira só um número de referência: aumente ou reduza na mesma proporção.</li></ul></details>
+ </section>
+</main>
+
+<style>
+dialog{border:0;padding:28px;max-width:520px;width:calc(100% - 32px);background:var(--card);color:var(--ink);border-radius:6px}dialog::backdrop{background:#08161baa}
+dialog ol{padding-left:20px}dialog li{margin-bottom:8px}#rout{font-size:30px;font-weight:850;font-stretch:115%;min-height:1.5em;margin:14px 0}
+.rowb{display:flex;flex-wrap:wrap;gap:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#08161b;color:#fff;padding:12px 18px;border-radius:4px;z-index:20;max-width:calc(100% - 32px)}
+</style>
+<dialog id="ruler"><h2>Medir o DPI com um cartão</h2>
+ <ol><li>Deite um cartão de banco na mesa. O lado maior tem 85,6 mm.</li><li>Encoste a lateral do mouse em uma ponta e clique em “Iniciar medição”.</li><li>Deslize reto até a lateral chegar à outra ponta e clique de novo.</li></ol>
+ <div id="rout" role="status"></div>
+ <div class="rowb"><button class="go" id="rgo">Iniciar medição</button><button id="ruse" hidden>Usar este DPI</button><button id="rclose">Fechar</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+/* ---------- Análise (funções puras) ---------- */
+const core=(()=>{
+const clamp=(v,a=-1,b=1)=>Math.min(b,Math.max(a,v)),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+const DT=8;
+// reamostra o trajeto a cada 8 ms e suaviza
+function resample(s){
+ const o=[];let j=0;const t0=s[0][0],t1=s[s.length-1][0];
+ for(let t=t0;t<=t1+.01;t+=DT){while(j<s.length-2&&s[j+1][0]<t)j++;const a=s[j],b=s[Math.min(j+1,s.length-1)],k=b[0]>a[0]?clamp((t-a[0])/(b[0]-a[0]),0,1):0;o.push([t,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k])}
+ const g=[.054,.242,.4,.242,.054].map(v=>v/.992);
+ return o.map((p,i)=>{let x=0,y=0;g.forEach((w,q)=>{const r=o[clamp(i+q-2,0,o.length-1)];x+=w*r[1];y+=w*r[2]});return[p[0],x,y]});
+}
+// tr:{s,x0,y0,tx,ty,W,ex,ey,t,hit,slip,kind}
+function trial(tr){
+ const D=Math.hypot(tr.tx-tr.x0,tr.ty-tr.y0);if(D<8||tr.s.length<4)return null;
+ const ux=(tr.tx-tr.x0)/D,uy=(tr.ty-tr.y0)/D,pr=(x,y)=>(x-tr.x0)*ux+(y-tr.y0)*uy;
+ let on=tr.s.findIndex(p=>Math.hypot(p[1]-tr.x0,p[2]-tr.y0)>Math.max(2,D*.03));if(on<0)return null;on=Math.max(0,on-1);
+ const s=tr.s.slice(on).concat([[tr.t,tr.ex,tr.ey]]),MT=(tr.t-s[0][0])/1000;if(MT<.04||MT>4)return null;
+ const r=resample(s);if(r.length<5)return null;
+ const v=r.map((p,i)=>i?Math.hypot(p[1]-r[i-1][1],p[2]-r[i-1][2])/DT*1000:0),pk=Math.max(...v);
+ // primeiro pico relevante = movimento principal
+ let ip=v.findIndex((q,i)=>q>.55*pk&&q>=(v[i+1]??0)&&q>=(v[i-1]??0));if(ip<0)ip=v.indexOf(pk);
+ let ie=v.length-1;
+ for(let i=ip+1;i<v.length-1;i++){if(v[i]<.08*v[ip]){ie=i;break}if(v[i]<.4*v[ip]&&v[i]<=v[i-1]&&v[i]<v[i+1]&&Math.max(...v.slice(i,i+12))>v[i]+.07*v[ip]){ie=i;break}}
+ const P=r.map(p=>pr(p[1],p[2])),gain=P[ie]/D,mx=Math.max(...tr.s.map(p=>pr(p[1],p[2]))),over=mx>D+tr.W/2+1;
+ let subs=0,up=false,lo=v[ie];for(let i=ie+1;i<v.length;i++){if(v[i]>lo+Math.max(.05*pk,20))up=true;if(up&&v[i]<v[i-1]){subs++;up=false;lo=v[i]}lo=Math.min(lo,v[i])}
+ // vaivém no eixo depois do movimento principal
+ let rev=0,sg=0;for(let i=Math.max(1,ip);i<P.length;i++){const d=(P[i]-P[i-1])/DT*1000;if(Math.abs(d)>Math.max(12,.04*pk)){const q=Math.sign(d);if(sg&&q!==sg)rev++;sg=q}}
+ const n=r.map((p,i)=>{const dx=p[1]-tr.x0,dy=p[2]-tr.y0;return[+(P[i]/D).toFixed(3),+((dy*ux-dx*uy)/D).toFixed(3)]});
+ return{D,W:tr.W,MT,gain,over,subs,rev,e:pr(tr.ex,tr.ey)-D,hit:tr.hit,slip:tr.slip||0,kind:tr.kind,stop:n[ie],path:n.filter((_,i)=>i%2===0||i===n.length-1)};
+}
+function group(ts){
+ ts=ts.filter(Boolean);if(ts.length<3)return null;const m=med(ts.map(t=>t.MT));const k=ts.filter(t=>t.MT<3*m);
+ const errs=k.map(t=>clamp(t.e/t.W,-1.5,1.5)),We=Math.max(.3,4.133*sd(errs)),tp=mean(k.map(t=>Math.log2(t.D/(We*t.W)+1)/t.MT));
+ const err=mean(k.map(t=>t.hit?0:1));
+ return{tp,err,n:k.length,mt:mean(k.map(t=>t.MT)),over:mean(k.map(t=>+t.over)),gain:med(k.map(t=>t.gain)),rev:mean(k.map(t=>t.rev)),subs:mean(k.map(t=>t.subs)),slip:mean(k.map(t=>t.slip))};
+}
+// amostras do rastreamento: [t,cx,cy,tx,ty], raio R
+function track(a,R){
+ a=a.filter(p=>p[0]>1500);if(a.length<60)return null;
+ const err=a.map(p=>Math.hypot(p[1]-p[3],p[2]-p[4])),lag=[];let hx=[],hy=[];
+ for(let i=1;i<a.length;i++){const p=a[i],q=a[i-1],dt=p[0]-q[0];if(dt<=0)continue;const vx=(p[3]-q[3])/dt,vy=(p[4]-q[4])/dt,v2=vx*vx+vy*vy;if(v2>.005)lag.push(-((p[1]-p[3])*vx+(p[2]-p[4])*vy)/v2)}
+ const ex=a.map(p=>p[1]-p[3]),ey=a.map(p=>p[2]-p[4]),n=7;
+ for(let i=n;i<a.length-n;i++){hx.push(ex[i]-mean(ex.slice(i-n,i+n+1)));hy.push(ey[i]-mean(ey.slice(i-n,i+n+1)))}
+ return{on:mean(err.map(e=>+(e<=R))),err:mean(err),lag:med(lag),jit:Math.hypot(sd(hx),sd(hy))};
+}
+const W8={geral:{alvos:.27,micro:.2,rastreio:.18,cliques:.2,arraste:.15},xadrez:{alvos:.18,micro:.17,rastreio:.05,cliques:.33,arraste:.27},fps:{alvos:.32,micro:.26,rastreio:.34,cliques:.04,arraste:.04}};
+const REF={alvos:4.6,micro:3.4,cliques:4.6,arraste:4};
+function weigh(pts,focus){const w=W8[focus]||W8.geral;let a=0,b=0;for(const k in pts){a+=w[k];b+=w[k]*pts[k]}return+(a?b/a:0).toFixed(1)}
+function battery(raw,focus){
+ const T={};for(const k of['alvos','micro','cliques','arraste'])T[k]=(raw[k]||[]).map(trial).filter(Boolean);
+ const G={};for(const k in T)G[k]=group(T[k]);G.rastreio=track(raw.rastreio||[],raw.R||26);
+ const pts={};for(const k in REF)if(G[k])pts[k]=70*G[k].tp/REF[k]*(1-.6*G[k].err);if(G.rastreio)pts.rastreio=70*G.rastreio.on/.8;
+ const far=[...T.alvos,...T.cliques,...T.arraste].filter(t=>t.D>120),long=far.filter(t=>t.D>240);
+ const pc=v=>Math.round(v*100)+'%',sig=[],add=(...a)=>sig.push(Object.fromEntries(['id','name','val','dir','w','hint'].map((k,i)=>[k,a[i]])));
+ if(far.length>4){const o=mean(far.map(t=>+t.over)),g=med(far.map(t=>t.gain));
+  add('over','Passou do alvo',pc(o),clamp((o-.14)/.26,-.6,1),1.2,'Movimentos em que o cursor cruzou a borda oposta do alvo.');
+  add('gain','Alcance do primeiro impulso',pc(g),clamp((g-.94)/.14),1.2,'Quanto do caminho você cobre antes da primeira correção. O comum é 90% a 97%.')}
+ if(long.length>3){const u=mean(long.map(t=>+(t.gain<.78)));add('short','Parou no meio em trajetos longos',pc(u),clamp(-(u-.12)/.35,-1,.2),1,'Sinal de que a mão precisa andar demais ou reposicionar o mouse.')}
+ if(G.micro)add('rev','Vaivém nos microajustes',G.micro.rev.toFixed(1).replace('.',','),clamp((G.micro.rev-.8)/1.2,-.6,1),1,'Vezes que você inverteu a direção perto de um alvo pequeno.');
+ if(G.rastreio){add('jit','Tremor ao seguir',G.rastreio.jit.toFixed(1).replace('.',',')+' px',clamp((G.rastreio.jit-3.5)/6,-.3,1),.6,'Oscilação rápida do cursor em volta do alvo móvel.');
+  add('lag','Atraso ao seguir',Math.round(G.rastreio.lag)+' ms',clamp(-(G.rastreio.lag-60)/110,-1,.5),.7,'Quanto o cursor fica atrás do alvo móvel.')}
+ const sl=[...T.alvos,...T.micro,...T.cliques].map(t=>t.slip);
+ if(sl.length){const m=mean(sl);add('slip','Escorregou no clique',m.toFixed(1).replace('.',',')+' px',clamp((m-1)/3,0,1),.6,'Distância que o cursor anda enquanto o botão está pressionado.')}
+ const E=sig.length?sig.reduce((a,s)=>a+s.dir*s.w,0)/sig.reduce((a,s)=>a+s.w,0):0;
+ return{score:weigh(pts,focus),E:+E.toFixed(3),sig,pts,G,paths:far.map(t=>({p:t.path,s:t.stop,o:t.over}))};
+}
+// passo para o lado ainda não testado: maior quando os sinais do movimento apontam para lá
+const openStep=(gap,dir,E)=>Math.min(.6,Math.max(.14,.75*Math.min(gap,.4),E*dir<0?.65*Math.abs(E):0));
+// runs:[{dpi,score,E}] em ordem; list: DPIs fixos ou null
+function recommend(runs,list){
+ const cur=runs[runs.length-1],m={};runs.forEach(r=>(m[r.dpi]??=[]).push(r));
+ const a=Object.keys(m).map(d=>({d:+d,s:mean(m[d].map(r=>r.score)),E:mean(m[d].map(r=>r.E))})).sort((x,y)=>x.d-y.d);
+ const L=list&&list.length?[...list].sort((x,y)=>x-y):null,lo=L?L[0]:200,hi=L?L[L.length-1]:6400;
+ const snap=d=>L?L.reduce((b,x)=>Math.abs(Math.log(x/d))<Math.abs(Math.log(b/d))?x:b):Math.round(clamp(d,lo,hi)/50)*50;
+ const best=a.reduce((x,y)=>y.s>x.s?y:x),i=a.indexOf(best),dn=a[i-1],up=a[i+1],has=d=>a.some(x=>x.d===d);
+ const eq=a.filter(x=>x.s>=best.s*.97).map(x=>x.d),done=()=>({done:true,dpi:best.d,best:best.d,eq,tested:a});
+ const step=(from,dir,mag)=>{let t=snap(from*Math.exp(dir*mag));if(t===from||(dir>0?t<from:t>from))t=L?(L.filter(x=>dir>0?x>from:x<from).sort((x,y)=>dir*(x-y))[0]??from):snap(from+dir*50);return t};
+ if(runs.length>=9)return done();
+ let t,why;
+ if(a.length===1){const dir=best.E>=0?-1:1;t=step(best.d,dir,.13+.5*Math.abs(best.E));if(has(t))t=step(best.d,-dir,.15);why=Math.abs(best.E)<.12?'neutro':'sinais'}
+ else if(dn&&up){const gl=Math.log(best.d/dn.d),gu=Math.log(up.d/best.d),G=.23;if(gl<=G&&gu<=G)return done();
+  const side=gl>G&&gu>G?(best.E>=0?dn:up):gl>G?dn:up;t=snap(Math.sqrt(best.d*side.d));if(has(t))return done();why='refino'}
+ else{const nb=dn||up,dir=dn?1:-1,gap=Math.abs(Math.log(best.d/nb.d));t=step(best.d,dir,openStep(gap,dir,best.E));
+  if(has(t)){t=snap(Math.sqrt(best.d*nb.d));if(has(t))return done()}why='lado'}
+ return has(t)?done():{done:false,dpi:t,best:best.d,eq,why,dir:Math.sign(t-cur.dpi),tested:a};
+}
+return{clamp,mean,med,sd,trial,group,track,weigh,battery,recommend};
+})();
+window.dpiCore=core;
+</script>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='calibrador-dpi-v1',fmt=n=>String(Math.round(n)),f1=n=>n.toFixed(1).replace('.',',');
+let S={cfg:{},runs:[],last:null};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+try{const o=window.claude?.hot?.data||JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.runs))S=o}catch{}
+try{window.claude?.hot?.snapshot(()=>S)}catch{}
+const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,4500)};
+const fixed=()=>$('mode').value==='list'?$('list').value.split(/[^\d]+/).map(Number).filter(n=>n>=100&&n<=26000):null;
+
+/* ---------- Tela inicial ---------- */
+const FIELDS=['dpi','focus','mode','list','theme','bsize'];
+FIELDS.forEach(k=>{if(S.cfg[k]!=null)$(k).value=S.cfg[k]});
+const syncCfg=()=>{FIELDS.forEach(k=>S.cfg[k]=$(k).value);S.runs.forEach(r=>{if(r.pts)r.score=core.weigh(r.pts,S.cfg.focus)});const l=$('mode').value==='list';$('listWrap').hidden=!l;save()};
+$('setup').addEventListener('input',e=>{syncCfg();if(e.target.id!=='dpi'&&S.runs.length){const y=scrollY;home();scrollTo(0,y)}});syncCfg();
+$('face').innerHTML=[['#fff',98],['#08161b',80],['#2fa9c9',62],['#d8232f',42],['#ffd33d',22]].map(([c,r])=>`<circle r="${r}" fill="${c}"/><circle r="${r-9}" fill="none" stroke="${c==='#08161b'?'#fff':'#08161b'}" stroke-opacity=".35" stroke-width=".5"/>`).join('')+'<path d="M-2 0h4M0-2v4" stroke="#08161b" stroke-width=".6"/><g id="shots"></g>';
+const shot=(x,y)=>{const g=$('shots');g.insertAdjacentHTML('beforeend',`<g transform="translate(${x} ${y})"><circle r="2.6" fill="#08161b"/><circle r="1.1" fill="#fff"/></g>`);if(g.childElementCount>40)g.firstChild.remove()};
+[[-31,12],[-9,-7],[6,4],[-14,9],[3,-12]].forEach(p=>shot(...p));
+$('face').addEventListener('pointerdown',e=>{const m=$('face').getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);if(Math.hypot(p.x,p.y)<98)shot(p.x,p.y)});
+
+function scale(svg,rec){
+ const w=svg.clientWidth;if(!w||!S.runs.length)return;const H=230,a=rec.tested,ds=a.map(x=>x.d).concat(rec.dpi),l0=Math.log(Math.min(...ds)*.85),l1=Math.log(Math.max(...ds)*1.18);
+ const ss=a.map(x=>x.s),mn=Math.min(...ss),mx=Math.max(...ss),pad=Math.max(4,(mx-mn)*.25),X=d=>30+(Math.log(d)-l0)/(l1-l0)*(w-60),Y=s=>170-(s-mn+pad)/(mx-mn+2*pad)*130;
+ const ln=a.map((x,i)=>(i?'L':'M')+X(x.d)+' '+Y(x.s)).join('');let ticks='',lastX=-99;
+ [...new Set(ds)].sort((p,q)=>p-q).forEach(d=>{const x=X(d),n=d===rec.dpi;const y=x-lastX<44?216:198;ticks+=`<path d="M${x} 178v8" stroke="currentColor" stroke-width="2"/><text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="${n?800:500}" fill="currentColor">${d}</text>`;if(y===198)lastX=x});
+ svg.innerHTML=`<path d="M10 178H${w-10}" stroke="currentColor" stroke-width="2"/>${ticks}<path d="${ln}" fill="none" stroke="var(--blue)" stroke-width="3"/>`+
+ (rec.done?'':`<path d="M${X(rec.dpi)} 40V178" stroke="var(--red)" stroke-width="3" stroke-dasharray="6 5"/><text x="${core.clamp(X(rec.dpi),46,w-46)}" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="var(--red)">próximo teste</text>`)+
+ a.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.s)}" r="${x.d===rec.best?9:6}" fill="${x.d===rec.best?'#ffd33d':'var(--card)'}" stroke="currentColor" stroke-width="3"/><text x="${X(x.d)}" y="${Y(x.s)-15}" text-anchor="middle" font-size="15" font-weight="750" fill="currentColor">${fmt(x.s)}</text>`).join('');
+}
+function home(){
+ $('res').hidden=true;$('play').hidden=true;$('home').hidden=false;const h=S.runs.length>0;$('hist').hidden=!h;
+ $('start').textContent=h?'Começar próxima bateria':'Começar bateria';
+ if(h){const rec=core.recommend(S.runs,fixed());scale($('scaleHome'),rec);
+  $('rows').innerHTML=S.runs.map((r,i)=>`<tr><td>${new Date(r.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${+r.dpi}</b></td><td>${fmt(r.score)}</td><td style="text-align:right"><button class="x" data-i="${i}" aria-label="Remover bateria de ${+r.dpi} DPI">Remover</button></td></tr>`).reverse().join('')}
+ scrollTo(0,0);
+}
+$('rows').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i,[r]=S.runs.splice(i,1);if(i===S.runs.length)S.last=null;save();const y=scrollY;home();scrollTo(0,y);toast(`Bateria de ${r.dpi} DPI removida.`)});
+$('wipe').onclick=()=>{const b=$('wipe');if(b.dataset.ok){S.runs=[];S.last=null;save();b.dataset.ok='';b.textContent='Apagar tudo e recomeçar';home()}else{b.dataset.ok=1;b.textContent='Clique de novo para confirmar';setTimeout(()=>{b.dataset.ok='';b.textContent='Apagar tudo e recomeçar'},3500)}};
+
+/* ---------- Captura do mouse ---------- */
+const stage=$('stage');let rec=[],cur={x:0,y:0},wait=null,quit=null,lost=false,dragEl=null;
+stage.addEventListener('pointermove',e=>{const l=e.getCoalescedEvents?.()||[];for(const p of l.length?l:[e])rec.push([p.timeStamp,p.clientX,p.clientY]);cur={x:e.clientX,y:e.clientY};if(dragEl)dragEl.style.transform=`translate(${cur.x-dragEl.ox}px,${cur.y-dragEl.oy}px)`});
+const fire=(type,e)=>{if(e.button)return;cur={x:e.clientX,y:e.clientY};if(wait?.type===type){const w=wait;wait=null;w.res({x:e.clientX,y:e.clientY,t:e.timeStamp})}};
+stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')toast('Use um mouse: o toque não serve para calibrar o DPI.');if(e.target.closest('button'))return;e.preventDefault();try{stage.setPointerCapture(e.pointerId)}catch{}fire('down',e)});
+stage.addEventListener('pointerup',e=>fire('up',e));stage.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('blur',()=>lost=true);
+const next=type=>new Promise((res,rej)=>{wait={type,res};quit=()=>{wait=null;rej('quit')}});
+const begin=()=>{lost=false;rec=[[performance.now(),cur.x,cur.y]];return{x0:cur.x,y0:cur.y}};
+const mark=(x,y,ok)=>{const r=stage.getBoundingClientRect(),m=document.createElement('div');m.className='mk'+(ok?' ok':'');m.style.left=x-r.left+'px';m.style.top=y-r.top+'px';stage.append(m);setTimeout(()=>m.remove(),420)};
+const prog=v=>$('bar').firstChild.style.width=v*100+'%',shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('play').hidden)quit?.()});$('quit').onclick=()=>quit?.();
+
+/* ---------- Testes ---------- */
+async function aim(conds,warm,mini){
+ stage.className='aim';const out=[],r=stage.getBoundingClientRect(),el=document.createElement('div');el.className='tg'+(mini?' mini':'');stage.append(el);
+ const all=[...Array.from({length:warm},()=>conds[Math.random()*conds.length|0]),...shuf([...conds])];
+ for(let i=0;i<all.length;i++){
+  let[D,W]=all[i],x,y,ok=false;const m=W/2+18;
+  for(let k=0;k<240&&!ok;k++){if(k&&k%60===0)D*=.8;const a=Math.random()*6.2832;x=cur.x+Math.cos(a)*D;y=cur.y+Math.sin(a)*D;ok=x>r.left+m&&x<r.right-m&&y>r.top+m&&y<r.bottom-m}
+  if(!ok){x=r.left+r.width/2;y=r.top+r.height/2}
+  Object.assign(el.style,{left:x-r.left+'px',top:y-r.top+'px',width:W+'px',height:W+'px'});
+  $('tname').textContent=i<warm?'Aquecimento, não conta':mini?'Microajustes':'Alvos';
+  const b=begin(),d=await next('down'),s=rec,u=await next('up'),hit=Math.hypot(d.x-x,d.y-y)<=W/2+.5;
+  mark(d.x,d.y,hit);if(i>=warm&&!lost)out.push({...b,s:s.filter(p=>p[0]<=d.t),tx:x,ty:y,W,ex:d.x,ey:d.y,t:d.t,hit,slip:Math.hypot(u.x-d.x,u.y-d.y),kind:mini?'micro':'alvos'});
+  prog((i+1)/all.length);
+ }
+ return out;
+}
+const tAlvos=w=>{const r=stage.getBoundingClientRect(),L=Math.min(560,r.width*.62,r.height*1.05);return aim([140,Math.min(300,L*.7),L].flatMap(D=>[20,36,64].flatMap(W=>[[D,W],[D,W]])),w)};
+const tMicro=()=>aim([26,52,95].flatMap(D=>[8,8,8,13,13,13].map(W=>[D,W])),2,true);
+const R=26;
+function tTrack(){
+ stage.className='aim';$('tname').textContent='Rastreamento';const el=document.createElement('div');el.className='tg';el.style.width=el.style.height=R*2+'px';stage.append(el);
+ const r=stage.getBoundingClientRect(),A=Math.min(330,r.width/2-50),B=Math.min(210,r.height/2-50),ph=Math.random()*6.28,out=[],DUR=16000;
+ return new Promise((res,rej)=>{let id,t0;quit=()=>{cancelAnimationFrame(id);rej('quit')};
+  const f=t=>{t0??=t;const q=t-t0,k=q/1000,x=r.left+r.width/2+A*(.7*Math.sin(.9*k+ph)+.3*Math.sin(2.1*k)),y=r.top+r.height/2+B*(.7*Math.sin(1.25*k+1)+.3*Math.sin(2.6*k+ph));
+   el.style.left=x-r.left+'px';el.style.top=y-r.top+'px';el.classList.toggle('on',Math.hypot(cur.x-x,cur.y-y)<=R);out.push([q,cur.x,cur.y,x,y]);prog(q/DUR);
+   q<DUR?id=requestAnimationFrame(f):res(out)};id=requestAnimationFrame(f)});
+}
+// peças próprias, viewBox 45
+const PC={p:'<path d="M22.5 9a5.5 5.5 0 0 0-3.6 9.7c-2.8 1.5-4.4 4-4.4 6.8h4c-.4 4-2.6 6.3-6 8.5v5h20v-5c-3.4-2.2-5.6-4.5-6-8.5h4c0-2.8-1.6-5.3-4.4-6.8A5.5 5.5 0 0 0 22.5 9z"/>',
+r:'<path d="M11 9h5v4h4V9h5v4h4V9h5v9l-4 3v11l3 3v4H12v-4l3-3V21l-4-3z"/><path class="k" d="M15 21h15M15 32h15"/>',
+n:'<path d="M13 39c0-7 8-9.500 8.500-16-3 2.500-6 2-8 4.500-1.200 1.400-3.600.8-4-1C9 24 12 20 13.500 16c.6-1.800 2-3.400 3.500-4.500L16.500 6.500l5.500 3.500C29.500 10.500 35 17 35 27v12z"/><circle class="e" cx="18.500" cy="16.500" r="1.500"/>',
+b:'<path d="M22.500 5a2.800 2.800 0 0 0-1.800 5C16 13 13 18 13 22.500c0 3.500 1.800 6 4.500 7.500l-1 3.500H11V39h23v-5.500h-5.500l-1-3.500c2.700-1.500 4.500-4 4.500-7.500 0-4.500-3-9.500-7.700-12.500a2.800 2.800 0 0 0-1.800-5z"/><path class="k" d="M25.500 15.500l-5 7M17.500 30h10"/>',
+q:'<path d="M8.500 15l6 8L16 10.500l6.500 11 6.500-11L30.500 23l6-8L33 32l1 3v4H11v-4l1-3z"/><circle cx="8.500" cy="13" r="2.400"/><circle cx="16" cy="8.500" r="2.400"/><circle cx="29" cy="8.500" r="2.400"/><circle cx="36.500" cy="13" r="2.400"/><path class="k" d="M12 32h21"/>',
+k:'<path d="M21 4h3v3h3v3h-3v5h-3v-5h-3V7h3z"/><path d="M22.500 14c3 0 4.500 2 4.500 4 5-3 9.500 0 9.500 4.500 0 4-3 7-4.500 9.500l1 3v4H12v-4l1-3c-1.500-2.500-4.500-5.500-4.500-9.500C8.500 18 13 15 18 18c0-2 1.500-4 4.500-4z"/><path class="k" d="M13 32h19"/>'};
+const piece=c=>{const w=c<'a',a=w?'#fff':'#262421',b=w?'#262421':'#e9e6df';return`<svg viewBox="0 0 45 45"><g fill="${a}" stroke="${w?'#262421':'#0c0b0a'}" stroke-width="1.6" stroke-linejoin="round">${PC[c.toLowerCase()].replace(/class="k"/g,`fill="none" stroke="${b}"`).replace(/class="e"/g,`fill="${b}" stroke="none"`)}</g></svg>`};
+// partidas históricas: Ópera (Morphy 1858), Imortal (Anderssen 1851), Sempre-viva (1852), Réti x Tartakower (1910)
+const GAMES={opera:['Morphy, Paris 1858','e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8'],
+imortal:['Anderssen, Londres 1851','e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7'],
+sempre:['Anderssen, Berlim 1852','e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4 e5d4 e1g1 d4d3 d1b3 d8f6 e4e5 f6g6 f1e1 g8e7 c1a3 b7b5 b3b5 a8b8 b5a4 a5b6 b1d2 c8b7 d2e4 g6f5 c4d3 f5h5 e4f6 g7f6 e5f6 h8g8 a1d1 h5f3 e1e7 c6e7 a4d7 e8d7 d3f5 d7e8 f5d7 e8f8 a3e7'],
+reti:['Réti, Viena 1910','e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 g8f6 d1d3 e7e5 d4e5 d8a5 c1d2 a5e5 e1c1 f6e4 d3d8 e8d8 d2g5 d8c7 g5d8']};
+async function chess(id,moves,drag){
+ stage.className='';const[name,str]=GAMES[id],u=str.split(' '),n=Math.min(moves,(u.length+1)/2),start=u.length-(2*n-1),out=[];
+ $('tname').textContent=name;
+ const r=stage.getBoundingClientRect(),size=Math.floor(Math.min(+S.cfg.bsize||720,r.width-16,r.height-16)/8)*8,q=size/8,bd=document.createElement('div');bd.id='board';bd.className=S.cfg.theme;bd.style.width=bd.style.height=size+'px';
+ bd.innerHTML=Array.from({length:64},(_,i)=>{const f=i%8,k=8-(i>>3);return`<div class="sq${(f+(i>>3))%2?' d':''}">${f?'':`<small class="r">${k}</small>`}${k>1?'':`<small class="f">${'abcdefgh'[f]}</small>`}</div>`}).join('');stage.append(bd);
+ const sq=bd.children,ix=s=>(8-s[1])*8+s.charCodeAt(0)-97,P=Array(64).fill('');[...'rnbqkbnr'].forEach((c,i)=>{P[i]=c;P[8+i]='p';P[48+i]='P';P[56+i]=c.toUpperCase()});
+ const put=i=>{sq[i].querySelector('svg')?.remove();if(P[i])sq[i].insertAdjacentHTML('beforeend',piece(P[i]))};
+ const mv=(a,b)=>{const c=P[a];P[b]=c;P[a]='';put(a);put(b);if(/k/i.test(c)&&Math.abs(a-b)===2){const s=b>a?[b+1,b-1]:[b-2,b+1];P[s[1]]=P[s[0]];P[s[0]]='';put(s[0]);put(s[1])}};
+ for(let i=0;i<start;i++){const a=ix(u[i]),b=ix(u[i].slice(2));mv(a,b)}for(let i=0;i<64;i++)put(i);
+ const B=bd.getBoundingClientRect(),at=p=>{const f=Math.floor((p.x-B.left)/q),k=Math.floor((p.y-B.top)/q);return f<0||f>7||k<0||k>7?-1:k*8+f},ctr=i=>[B.left+(i%8+.5)*q,B.top+((i>>3)+.5)*q];
+ const log=(b,s,i,p,kind,slip)=>{const[tx,ty]=ctr(i);if(!lost)out.push({...b,s:s.filter(z=>z[0]<=p.t),tx,ty,W:q,ex:p.x,ey:p.y,t:p.t,hit:at(p)===i,slip,kind})};
+ const bad=i=>{if(i>=0){sq[i].classList.add('bad');setTimeout(()=>sq[i].classList.remove('bad'),220)}};
+ for(let m=start;m<u.length;m+=2){
+  const a=ix(u[m]),z=ix(u[m].slice(2));sq[a].classList.add('from');sq[z].classList.add('to');
+  if(!drag){
+   for(const i of[a,z]){let first=true;for(;;){const b=begin(),d=await next('down'),s=rec,p=await next('up');if(first)log(b,s,i,d,'cliques',Math.hypot(p.x-d.x,p.y-d.y));first=false;if(at(d)===i)break;bad(at(d))}if(i===a)sq[a].style.boxShadow='inset 0 0 0 4px #08161b'}
+   sq[a].style.boxShadow='';
+  }else{
+   let g=true,h=true;for(;;){
+    const b=begin(),d=await next('down');if(g)log(b,rec,a,d,'pegar',0);g=false;
+    if(at(d)!==a){await next('up');bad(at(d));continue}
+    dragEl=sq[a].querySelector('svg');dragEl.classList.add('drag');dragEl.ox=ctr(a)[0];dragEl.oy=ctr(a)[1];dragEl.style.transform=`translate(${d.x-dragEl.ox}px,${d.y-dragEl.oy}px)`;
+    const b2=begin();let p;try{p=await next('up')}finally{dragEl.style.transform='';dragEl.classList.remove('drag');dragEl=null}
+    if(h)log(b2,rec,z,p,'arraste',0);h=false;if(at(p)===z)break;bad(at(p))}
+  }
+  sq[a].classList.remove('from');sq[z].classList.remove('to');mv(a,z);if(u[m+1])mv(ix(u[m+1]),ix(u[m+1].slice(2)));prog((m-start+2)/(u.length-start+1));
+ }
+ await new Promise((res,rej)=>{const t=setTimeout(res,500);quit=()=>{clearTimeout(t);rej('quit')}});return out;
+}
+const TIP=['Mova o antebraço a partir do cotovelo, com o punho reto. Nos alvos distantes, deixe o braço inteiro ir junto.','Apoie o antebraço de leve, solte o ombro e ajuste só com os dedos.','Olhe para o alvo, não para o cursor, e acompanhe com o antebraço em um movimento contínuo.','Um impulso até a casa e um clique só com o dedo, sem empurrar o mouse.','Mantenha uma pressão leve e constante no botão e só solte depois que a mão parar.'];
+async function intro(h,p,k){
+ stage.className='';stage.innerHTML='<div id="intro"><h2></h2><p></p><p class="tip"></p><button class="go">Iniciar</button></div>';stage.querySelector('h2').textContent=h;stage.querySelector('p').textContent=p;stage.querySelector('.tip').textContent=TIP[k-1];$('tname').textContent=`Teste ${k} de 5`;prog((k-1)/5);
+ await new Promise((res,rej)=>{quit=()=>rej('quit');stage.querySelector('button').onclick=e=>{if(e.clientX)cur={x:e.clientX,y:e.clientY};res()}});stage.innerHTML='';prog(0);
+}
+async function run(){
+ const dpi=Math.round(+$('dpi').value),i=S.runs.length,isNew=!S.runs.length||S.runs[i-1].dpi!==dpi;
+ $('home').hidden=$('res').hidden=true;$('play').hidden=false;document.body.style.overflow='hidden';const raw={R};
+ const cg=['opera','imortal','sempre'][i%3],dg=['reti','sempre','opera','reti','imortal'][i%5===i%3?0:i%5];
+ try{
+  await intro('Alvos','Clique em cada alvo assim que ele aparecer, rápido e o mais perto possível do centro. Um clique por alvo, acertando ou não.'+(isNew?' Os primeiros são aquecimento para você sentir o DPI.':''),1);raw.alvos=await tAlvos(isNew?9:3);
+  await intro('Microajustes','Os alvos agora são minúsculos e ficam perto do cursor. Aqui a precisão vale mais que a pressa.',2);raw.micro=await tMicro();
+  await intro('Rastreamento','Mantenha o cursor dentro do alvo que se move, sem clicar, por 16 segundos.',3);raw.rastreio=await tTrack();
+  await intro('Xadrez: clicar e clicar','Clique na peça destacada e depois na casa com o círculo. As pretas respondem sozinhas.',4);raw.cliques=await chess(cg,13,false);
+  await intro('Xadrez: arrastar','Agora segure a peça destacada e solte na casa com o círculo.',5);raw.arraste=(await chess(dg===cg?'reti':dg,10,true)).filter(t=>t.kind==='arraste');
+ }catch(e){if(e!=='quit')throw e;close();home();toast('Bateria cancelada. Nada foi salvo.');return}
+ close();const b=core.battery(raw,S.cfg.focus),{paths,...r}=b;S.runs.push({dpi,ts:Date.now(),vw:innerWidth,vh:innerHeight,bs:S.cfg.bsize,...r});S.last=paths.map(t=>({...t,p:t.p.slice(0,60)}));save();results();
+}
+function close(){quit=wait=dragEl=null;stage.innerHTML='';stage.className='';$('play').hidden=true;document.body.style.overflow=''}
+$('setup').addEventListener('submit',e=>{e.preventDefault();if(fixed()&&!fixed().length){toast('Escreva os DPIs do mouse separados por vírgula.');$('list').focus();return}syncCfg();run()});
+
+/* ---------- Conselhos de movimento ---------- */
+function advice(r){
+ const d=Object.fromEntries(r.sig.map(s=>[s.id,s.dir])),L=[],add=(w,h,p)=>L.push([w,h,p]);
+ const far=Math.max(d.over||0,d.gain||0),sh=Math.max(-(d.short||0),-(d.gain||0));
+ if(far>.25)add(far,'Freie antes do alvo','Dê um impulso só e comece a aliviar a força antes de chegar à borda. Quem aperta muito o mouse demora mais para parar.');
+ if(sh>.25)add(sh,'Mova a partir do cotovelo','Você parou no caminho. Deslize o antebraço inteiro em vez de dobrar só o punho e comece com o mouse no meio do mousepad.');
+ if(d.rev>.2)add(d.rev,'Apoie o antebraço','Houve vaivém perto dos alvos pequenos. Apoie o antebraço de leve, solte o ombro e termine o ajuste com os dedos.');
+ if(d.jit>.2)add(d.jit,'Segure mais leve','O cursor oscilou ao seguir o alvo. Afrouxe a mão e veja se o ombro não está levantado.');
+ if(d.lag<-.25)add(-d.lag,'Olhe para o alvo','O cursor ficou para trás no rastreamento. Fixe os olhos no alvo, não no cursor, e acompanhe com o antebraço.');
+ if(d.slip>.2)add(d.slip,'Clique só com o dedo','O mouse andou durante o clique. Deixe o indicador já encostado no botão e pressione sem empurrar a mão.');
+ if(r.G.arraste?.err>.15)add(r.G.arraste.err*2,'Solte a peça depois de parar','Algumas peças caíram na casa errada. Espere a mão parar sobre a casa antes de soltar o botão.');
+ return L.sort((a,b)=>b[0]-a[0]).slice(0,3);
+}
+/* ---------- Resultado ---------- */
+const NM={alvos:'Alvos',micro:'Microajustes',rastreio:'Rastreamento',cliques:'Xadrez, clicando',arraste:'Xadrez, arrastando'};
+function results(){
+ $('home').hidden=true;$('res').hidden=false;const r=S.runs[S.runs.length-1],rec=core.recommend(S.runs,fixed()),prev=S.runs[S.runs.length-2];
+ const top=[...r.sig].sort((a,b)=>Math.abs(b.dir*b.w)-Math.abs(a.dir*a.w)).filter(s=>Math.sign(s.dir)===Math.sign(r.E)).slice(0,2).map(s=>`${s.name.toLowerCase()} (${s.val})`).join(' e ');
+ const best=S.runs.length>1?`Até agora seu melhor DPI é ${rec.best}. `:'';let v,w;
+ if(rec.done){v=`Seu DPI é ${rec.dpi}`;w=rec.eq.length>1?`${rec.eq.join(', ')} ficaram empatados na prática, com menos de 3% de diferença. Fique com o mais confortável entre eles.`:'Os DPIs vizinhos que você testou renderam menos. Use este por alguns dias antes de mudar de novo.'}
+ else{v=rec.dpi===r.dpi?`Repita em ${rec.dpi} DPI`:rec.dpi<r.dpi?`Baixe de ${r.dpi} para ${rec.dpi} DPI`:`Suba de ${r.dpi} para ${rec.dpi} DPI`;
+  w=best+(rec.why==='neutro'?'Seu movimento está equilibrado neste DPI. O próximo teste serve para confirmar se um valor vizinho rende mais.':rec.why==='sinais'?`O que mais pesou: ${top}. É a primeira bateria, então trate como hipótese a confirmar.`:rec.why==='refino'?'Já há um valor pior de cada lado dele. Falta testar o meio do caminho.':`Falta testar o outro lado: ${rec.dpi>rec.best?'nenhum valor acima':'nenhum valor abaixo'} dele foi medido ainda.`)}
+ if(prev&&prev.vw&&(prev.bs!==r.bs||Math.abs(prev.vw-innerWidth)>prev.vw*.08||Math.abs(prev.vh-innerHeight)>prev.vh*.08))w+=' A janela ou o tabuleiro mudou de tamanho desde a última bateria, então a comparação ficou menos confiável.';
+ $('verdict').textContent=v;$('why').textContent=w;$('ndpi').value=rec.dpi;$('again').textContent=rec.done||rec.dpi===r.dpi?'Fazer mais uma bateria':'Já ajustei, continuar';$('pts').textContent=fmt(r.score);
+ $('sigs').innerHTML=r.sig.map(s=>{const p=Math.abs(s.dir)*50;return`<div class="sig"><div><h3>${s.name}</h3><p>${s.hint}</p></div><strong>${s.val}</strong><div class="dv${s.dir<0?' up':''}"><i style="width:${p}%;left:${s.dir<0?50-p:50}%"></i></div></div>`}).join('');
+ const ad=advice(r),rc=S.runs.filter(q=>Date.now()-q.ts<36e5).length;
+ $('adv').innerHTML=(ad.length?ad:[[0,'Continue assim','Nenhum sinal de técnica se destacou nesta bateria. Repita a mesma postura e a mesma pegada na próxima.']]).map(a=>`<div><h3>${a[1]}</h3><p>${a[2]}</p></div>`).join('');
+ $('advLead').textContent=rc>2?`Você fez ${rc} baterias na última hora. Pare uns cinco minutos, levante e solte os ombros: o cansaço muda o resultado.`:'Experimente na próxima bateria, junto com o DPI sugerido.';
+ $('tests').innerHTML=Object.keys(NM).filter(k=>r.pts[k]!=null).map(k=>{const g=r.G[k],d=k==='rastreio'?`${Math.round(g.on*100)}% do tempo no alvo`:`${Math.round((1-g.err)*100)}% de acerto, ${f1(g.mt)} s por movimento`;return`<div class="t"><b>${NM[k]}</b><b>${fmt(r.pts[k])}</b><span class="small" style="grid-column:1/-1">${d}</span><div class="b"><i style="width:${Math.min(100,r.pts[k])}%"></i></div></div>`}).join('');
+ $('scaleNote').textContent=S.runs.length<2?'Com a segunda bateria começa a comparação entre DPIs.':'Média das baterias em cada DPI. O ponto dourado é o melhor.';
+ draw();scrollTo(0,0);
+}
+function draw(){
+ const has=S.runs.length>0;if(!has)return;const rec=core.recommend(S.runs,fixed());
+ if(!$('home').hidden)scale($('scaleHome'),rec);if($('res').hidden)return;scale($('scaleRes'),rec);
+ const v=$('paths'),w=v.clientWidth,h=v.clientHeight,k=(w-120)/1.05,x=p=>30+p*k,y=p=>h/2+core.clamp(p*k*1.6,-h/2+6,h/2-6),L=S.last||[],R0=Math.min(62,w*.13);
+ v.innerHTML=[['#fff',1],['#08161b',.8],['#2fa9c9',.62],['#d8232f',.42],['#ffd33d',.22]].map(([c,r])=>`<circle cx="${x(1)}" cy="${h/2}" r="${R0*r}" fill="${c}"/>`).join('')+
+ L.map(t=>`<path d="${t.p.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('')}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/>`).join('')+
+ L.map(t=>`<circle cx="${x(t.s[0]).toFixed(1)}" cy="${y(t.s[1]).toFixed(1)}" r="4.500" fill="${t.o?'#d8232f':'#ffd33d'}" stroke="#08161b" stroke-width="1.500"/>`).join('');
+ $('pcap').textContent=L.length?`Seus ${L.length} movimentos sobrepostos, da saída à esquerda até o alvo. Cada ponto marca onde o primeiro impulso terminou; em vermelho, os que passaram do alvo.`:'';
+}
+const ro=new ResizeObserver(()=>draw());ro.observe(document.body);
+$('nextForm').addEventListener('submit',e=>{e.preventDefault();$('dpi').value=$('ndpi').value;syncCfg();run()});$('toHome').onclick=()=>{$('dpi').value=$('ndpi').value;syncCfg();home()};
+
+/* ---------- Régua ---------- */
+let cnt=0,ron=false,rv=0;const dlg=$('ruler'),say=m=>$('rout').textContent=m;
+$('openRuler').onclick=()=>{say('');$('ruse').hidden=true;dlg.showModal()};$('rclose').onclick=()=>dlg.close();
+const nope=()=>say('Este navegador não libera a leitura bruta do mouse. Abra no Chrome ou Edge.');
+$('rgo').addEventListener('click',async()=>{if(ron)return;$('ruse').hidden=true;try{const p=$('rgo').requestPointerLock({unadjustedMovement:true});if(!p?.then){document.exitPointerLock?.();return nope()}await p;cnt=0;ron=true;say('Deslize e clique ao chegar')}catch{nope()}});
+addEventListener('mousemove',e=>{if(ron)cnt+=e.movementX});
+addEventListener('mousedown',()=>{if(!ron)return;setTimeout(()=>document.exitPointerLock(),0);ron=false;rv=Math.round(Math.abs(cnt)/(85.6/25.4)/50)*50;if(rv<100)say('Movimento curto demais, tente de novo');else{say(`Cerca de ${rv} DPI`);$('ruse').hidden=false;$('rgo').textContent='Medir de novo'}});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&ron){ron=false;say('Medição interrompida')}});
+$('ruse').onclick=()=>{$('dpi').value=rv;syncCfg();dlg.close()};
+home();
+}
+</script>
+</body>
+</html>
