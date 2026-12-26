@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Placas de Chladni | Acústica visual</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0c0f;--panel:#17191e;--ink:#f0ede6;--dim:#a9a9a6;--line:#35383f;--sand:#e6bf5c}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-columns:360px minmax(0,1fr);background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+aside{background:var(--panel);padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+a{color:var(--dim)}h1{font-size:25px;line-height:1.15;margin:4px 0 6px}p{margin:0;color:var(--dim)}
+fieldset{border:0;padding:0;margin:0}legend,.lb{font-weight:650;padding:0;margin-bottom:6px;display:flex;justify-content:space-between;width:100%}
+output{color:var(--sand);font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:6px}.seg label{flex:1;position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:40px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.seg input:checked+span{background:var(--ink);color:#17191e;border-color:var(--ink);font-weight:650}
+.seg input:focus-visible+span,button:focus-visible,a:focus-visible,input[type=range]:focus-visible,canvas:focus-visible{outline:3px solid #6db6ff;outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--sand);height:26px;margin:0;display:block}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{min-height:42px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:6px 10px}
+button:hover{border-color:var(--ink)}button.go{background:var(--sand);border-color:var(--sand);color:#1c1503}button[aria-pressed=true]{border-color:var(--sand);color:var(--sand)}
+.ck{display:flex;gap:10px;align-items:center;min-height:34px;cursor:pointer}.ck input{width:18px;height:18px;accent-color:var(--sand)}
+main{display:grid;place-items:center;padding:24px;min-width:0;min-height:0;position:relative}
+canvas{width:min(100%,calc(100dvh - 90px),900px);aspect-ratio:1;touch-action:none;cursor:crosshair;display:block}
+#info{margin-top:10px;text-align:center;font-variant-numeric:tabular-nums}
+.credit{font-size:14px}
+@media(max-width:800px){body{height:auto;grid-template-columns:1fr}main{order:-1;padding:12px}aside{overflow:visible}canvas{width:min(100%,60dvh)}}
+</style>
+</head>
+<body>
+<aside>
+ <header><a href="../">Ferramentas</a><h1>Placas de Chladni</h1><p>A placa vibra, a areia pula e só descansa onde nada se mexe.</p></header>
+ <fieldset><legend>Placa</legend><div class="seg" id="shape">
+  <label><input type="radio" name="s" value="q" checked><span>Quadrada</span></label><label><input type="radio" name="s" value="c"><span>Redonda</span></label></div></fieldset>
+ <fieldset><legend>Desenhos prontos</legend><div class="g" id="presets"></div></fieldset>
+ <div><label class="lb" for="m"><span id="mL"></span><output id="mO" for="m"></output></label><input type="range" id="m"></div>
+ <div><label class="lb" for="n"><span id="nL"></span><output id="nO" for="n"></output></label><input type="range" id="n"></div>
+ <div id="sqOnly"><label class="ck"><input type="checkbox" id="whole"> Só modos inteiros</label>
+  <label class="ck"><input type="checkbox" id="sum"> Somar as ondas em vez de subtrair</label></div>
+ <div><label class="lb" for="amp">Força da vibração<output id="ampO" for="amp"></output></label><input type="range" id="amp" min="0.2" max="3" step="0.1" value="1"></div>
+ <div><label class="lb" for="qty">Grãos de areia<output id="qtyO" for="qty"></output></label><input type="range" id="qty" min="10000" max="200000" step="5000" value="70000"></div>
+ <fieldset><legend>Cor</legend><div class="seg" id="color">
+  <label><input type="radio" name="k" value="sand" checked><span>Areia</span></label><label><input type="radio" name="k" value="vib"><span>Vibração</span></label><label><input type="radio" name="k" value="hue"><span>Espectro</span></label></div></fieldset>
+ <div class="g"><button id="sound" aria-pressed="false">Ouvir o som</button><button id="pause" aria-pressed="false">Pausar</button><button id="scatter">Reespalhar</button><button id="lucky">Sortear</button></div>
+ <button class="go" id="png">Salvar imagem para o Instagram (4:5)</button>
+ <p class="credit">Criado por <a href="https://www.instagram.com/mcasalaspro" target="_blank" rel="noopener">Maurizio Casalaspro</a></p>
+</aside>
+<main><div><canvas id="plate" width="800" height="800" tabindex="0" role="img" aria-label="Areia sobre uma placa vibrando. Passe o dedo ou o mouse apertado para espalhar os grãos."></canvas><p id="info"></p></div></main>
+<script>
+(() => {
+const $ = (i) => document.getElementById(i), SIZE = 800, G = 400; // G: malha em que a vibração é calculada
+const cv = $("plate"), ctx = cv.getContext("2d");
+const nf = (x, d = 0) => x.toLocaleString("pt-BR", { maximumFractionDigits: d });
+
+/* ---------- Estado ---------- */
+const DEF = { q: { m: 5, n: 3.09 }, c: { m: 6, n: 3 } };
+const S = { shape: "q", m: 5, n: 3.09, sum: false, whole: false, amp: 1, qty: 70000, color: "sand", paused: false };
+const PRE = {
+  q: [["Cruz", 3, 1.5], ["Pétalas áureas", 5, 3.09], ["Mandala", 7, 5.25], ["Células", 12, 10.56], ["Azulejo", 6, 2], ["Renda", 9, 4]],
+  c: [["Tambor", 0, 3], ["Flor", 6, 2], ["Roda", 8, 4], ["Estrela", 5, 3], ["Rosácea", 12, 3], ["Alvo", 0, 8]]
+};
+
+/* ---------- Vibração da placa ----------
+   Quadrada: cos(nπx)cos(mπy) ∓ cos(mπx)cos(nπy), a aproximação clássica.
+   Redonda: J_m(k r)·cos(mθ), com k escolhido para a borda ficar livre. */
+const Z = new Float32Array(G * G), DX = new Float32Array(G * G), DY = new Float32Array(G * G), OUT = new Uint8Array(G * G);
+function bessel(n, x) { const N = 160; let s = 0; for (let i = 0; i < N; i++) { const t = (Math.PI * (i + 0.5)) / N; s += Math.cos(n * t - x * Math.sin(t)); } return s / N; }
+function edgeK(n, s) { // s-ésimo máximo ou mínimo de J_n
+  const d = (x) => bessel(n, x + 1e-3) - bessel(n, x - 1e-3);
+  let x = Math.max(0.3, n * 0.8), p = d(x), c = 0;
+  for (; x < 90; x += 0.1) { const q = d(x + 0.1); if (p * q < 0 && ++c === s) { let a = x, b = x + 0.1; for (let i = 0; i < 24; i++) { const h = (a + b) / 2; if (d(a) * d(h) <= 0) b = h; else a = h; } return a; } p = q; }
+  return x;
+}
+let kr = 0;
+function field() {
+  const { m, n } = S; let max = 1e-6;
+  if (S.shape === "q") {
+    const cm = [], cn = [], sg = S.sum ? 1 : -1;
+    for (let i = 0; i < G; i++) { const x = (i / (G - 1)) * 2 - 1; cm.push(Math.cos(m * Math.PI * x)); cn.push(Math.cos(n * Math.PI * x)); }
+    for (let y = 0, p = 0; y < G; y++) for (let x = 0; x < G; x++, p++) { Z[p] = cn[x] * cm[y] + sg * cm[x] * cn[y]; OUT[p] = 0; }
+  } else {
+    kr = edgeK(m, n);
+    const T = 600, tab = Array.from({ length: T + 2 }, (_, i) => bessel(m, (kr * i) / T));
+    for (let y = 0, p = 0; y < G; y++) for (let x = 0; x < G; x++, p++) {
+      const a = (x / (G - 1)) * 2 - 1, b = (y / (G - 1)) * 2 - 1, r = Math.hypot(a, b);
+      OUT[p] = r > 0.985 ? 1 : 0; const q = Math.min(r, 1) * T, i = q | 0;
+      Z[p] = (tab[i] + (tab[i + 1] - tab[i]) * (q - i)) * Math.cos(m * Math.atan2(a, -b));
+    }
+  }
+  for (let p = 0; p < Z.length; p++) if (!OUT[p]) max = Math.max(max, Math.abs(Z[p]));
+  for (let p = 0; p < Z.length; p++) Z[p] /= max;
+  // direção em que a vibração diminui
+  for (let y = 0, p = 0; y < G; y++) for (let x = 0; x < G; x++, p++) {
+    const gx = Z[y * G + Math.min(G - 1, x + 1)] - Z[y * G + Math.max(0, x - 1)], gy = Z[Math.min(G - 1, y + 1) * G + x] - Z[Math.max(0, y - 1) * G + x];
+    const l = Math.hypot(gx, gy) + 1e-4, s = -Z[p] / l; DX[p] = gx * s; DY[p] = gy * s;
+  }
+  tint(); tone(); label();
+}
+
+/* ---------- Areia ---------- */
+let px = new Float32Array(0), py = new Float32Array(0); // posições de 0 a 1
+const cell = (x, y) => ((y * G) | 0) * G + ((x * G) | 0);
+function drop(i) { do { px[i] = Math.random() * 0.9999; py[i] = Math.random() * 0.9999; } while (OUT[cell(px[i], py[i])]); }
+function setQty(n) { const a = px, b = py; px = new Float32Array(n); py = new Float32Array(n); px.set(a.subarray(0, n)); py.set(b.subarray(0, n)); for (let i = a.length; i < n; i++) drop(i); }
+function scatter() { for (let i = 0; i < px.length; i++) drop(i); }
+// cada grão pula ao acaso, tanto mais longe quanto mais a placa vibra ali, e escorrega para onde vibra menos
+function step(f) {
+  const hop = 0.02 * S.amp * Math.sqrt(f), slide = 0.0035 * S.amp * f;
+  for (let i = 0; i < px.length; i++) {
+    const c = cell(px[i], py[i]), v = Math.abs(Z[c]) - (i & 31) * 0.0035; // cada grão tem seu atrito
+    if (v <= 0) continue;
+    const x = px[i] + (Math.random() - 0.5) * hop * v + DX[c] * slide, y = py[i] + (Math.random() - 0.5) * hop * v + DY[c] * slide;
+    if (x >= 0 && x < 1 && y >= 0 && y < 1 && !OUT[cell(x, y)]) { px[i] = x; py[i] = y; }
+  }
+}
+function sweep(x, y) { // o dedo espalha os grãos por perto
+  const r = 0.06;
+  for (let i = 0; i < px.length; i++) {
+    const dx = px[i] - x, dy = py[i] - y, d = Math.hypot(dx, dy);
+    if (d < r) { const k = (r - d + Math.random() * 0.05) / (d + 0.004), a = px[i] + dx * k, b = py[i] + dy * k; if (a >= 0 && a < 1 && b >= 0 && b < 1 && !OUT[cell(a, b)]) { px[i] = a; py[i] = b; } }
+  }
+}
+
+/* ---------- Desenho: conta os grãos por pixel e pinta tudo de uma vez ---------- */
+const COL = new Uint8Array(G * G * 3), PLATE = [21, 22, 27], BACK = [11, 12, 15];
+function hsl(h, s, l) { const f = (n) => { const k = (n + h * 12) % 12; return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; }
+function tint() {
+  for (let y = 0, p = 0; y < G; y++) for (let x = 0; x < G; x++, p++) {
+    let c;
+    if (S.color === "hue") c = hsl(Math.min(0.999, Math.hypot(x / G - 0.5, y / G - 0.5) * 1.41), 0.9, 0.64);
+    else if (S.color === "vib") { const v = Math.min(1, Math.abs(Z[p]) * 1.6); c = [255 - 190 * v, 226 - 60 * v, 150 + 105 * v]; }
+    else c = [240, 203, 112];
+    COL.set(c, p * 3);
+  }
+}
+function paint(img, size) {
+  const d = img.data, cnt = new Uint16Array(size * size), gain = (size * size) / (SIZE * SIZE) * 0.62;
+  const big = size > SIZE;
+  for (let i = 0; i < px.length; i++) { const x = (px[i] * size) | 0, y = (py[i] * size) | 0, q = y * size + x; cnt[q]++; if (big && x + 1 < size && y + 1 < size) { cnt[q + 1]++; cnt[q + size]++; cnt[q + size + 1]++; } }
+  const lut = Array.from({ length: 64 }, (_, c) => 1 - Math.exp(-c * gain / (big ? 2 : 1)));
+  for (let y = 0, q = 0; y < size; y++) { const gy = ((y * G / size) | 0) * G; for (let x = 0; x < size; x++, q++) {
+    const g = gy + ((x * G / size) | 0), a = lut[Math.min(63, cnt[q])], b = OUT[g] ? BACK : PLATE, o = q * 4, t = g * 3;
+    d[o] = b[0] + (COL[t] - b[0]) * a; d[o + 1] = b[1] + (COL[t + 1] - b[1]) * a; d[o + 2] = b[2] + (COL[t + 2] - b[2]) * a; d[o + 3] = 255;
+  } }
+}
+const image = ctx.createImageData(SIZE, SIZE);
+
+/* ---------- Som ---------- */
+let audio = null, osc = null, vol = null;
+// a frequência cresce com o quadrado do modo (lei de Chladni); a escala em Hz é ilustrativa
+const hz = () => Math.min(2400, S.shape === "q" ? 70 + 9 * (S.m * S.m + S.n * S.n) : 70 + 2.6 * kr * kr);
+function tone() { if (osc) osc.frequency.setTargetAtTime(hz(), audio.currentTime, 0.05); }
+function sound(on) {
+  if (on && !audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); osc = audio.createOscillator(); vol = audio.createGain(); vol.gain.value = 0; osc.connect(vol).connect(audio.destination); osc.start(); }
+  if (!audio) return; if (on) audio.resume(); tone(); vol.gain.setTargetAtTime(on ? 0.06 : 0, audio.currentTime, 0.04);
+  $("sound").setAttribute("aria-pressed", on); $("sound").textContent = on ? "Desligar o som" : "Ouvir o som";
+}
+
+/* ---------- Controles ---------- */
+const modeText = () => (S.shape === "q" ? `M ${nf(S.m, 2)}   N ${nf(S.n, 2)}` : `${S.m} raios   ${S.n} anéis`);
+function label() { $("info").textContent = `${modeText()}   ${nf(hz())} Hz`; }
+function ui() {
+  const q = S.shape === "q", st = q && !S.whole ? 0.01 : 1;
+  Object.assign($("m"), q ? { min: 1, max: 15, step: st } : { min: 0, max: 14, step: 1 }); Object.assign($("n"), q ? { min: 1, max: 15, step: st } : { min: 1, max: 9, step: 1 });
+  $("m").value = S.m; $("n").value = S.n; $("mO").textContent = nf(S.m, 2); $("nO").textContent = nf(S.n, 2);
+  $("mL").textContent = q ? "Modo M" : "Raios"; $("nL").textContent = q ? "Modo N" : "Anéis";
+  $("sqOnly").hidden = !q; $("whole").checked = S.whole; $("sum").checked = S.sum;
+  $("amp").value = S.amp; $("ampO").textContent = nf(S.amp, 1); $("qty").value = S.qty; $("qtyO").textContent = nf(S.qty);
+  for (const [id, v] of [["shape", S.shape], ["color", S.color]]) $(id).querySelector(`[value=${v}]`).checked = true;
+}
+function presets() {
+  $("presets").replaceChildren(...PRE[S.shape].map(([t, m, n]) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => { S.whole = S.whole && m % 1 === 0 && n % 1 === 0; S.sum = false; go({ m, n }); }; return b; }));
+}
+let saveT;
+function go(o, moved) {
+  Object.assign(S, o);
+  if (S.shape === "q") {
+    if (S.whole) { S.m = Math.round(S.m); S.n = Math.round(S.n); }
+    // com M = N as duas ondas se anulam e a placa inteira ficaria parada
+    if (!S.sum && Math.abs(S.m - S.n) < 0.05) { const st = S.whole ? 1 : 0.05, k = moved === "m" ? "n" : "m"; S[k] = +(S[k] + (S[k] + st > 15 ? -st : st)).toFixed(2); }
+  }
+  ui(); field();
+  clearTimeout(saveT); saveT = setTimeout(() => { try { history.replaceState(null, "", "#" + new URLSearchParams({ p: S.shape, m: S.m, n: S.n, s: +S.sum, c: S.color })); } catch {} }, 300);
+}
+$("m").oninput = (e) => go({ m: +e.target.value }, "m"); $("n").oninput = (e) => go({ n: +e.target.value }, "n");
+$("sum").onchange = (e) => go({ sum: e.target.checked }); $("whole").onchange = (e) => go({ whole: e.target.checked });
+$("shape").onchange = (e) => { DEF[S.shape] = { m: S.m, n: S.n }; S.shape = e.target.value; go(DEF[S.shape]); presets(); scatter(); };
+$("color").onchange = (e) => go({ color: e.target.value });
+$("amp").oninput = (e) => { S.amp = +e.target.value; ui(); }; $("qty").oninput = (e) => { S.qty = +e.target.value; ui(); setQty(S.qty); };
+$("scatter").onclick = scatter;
+$("lucky").onclick = () => { const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1)); go(S.shape === "q" ? { m: r(3, 13), n: r(1, 12) } : { m: r(0, 14), n: r(1, 7) }); };
+$("sound").onclick = () => sound($("sound").getAttribute("aria-pressed") !== "true");
+$("pause").onclick = () => { S.paused = !S.paused; $("pause").setAttribute("aria-pressed", S.paused); $("pause").textContent = S.paused ? "Continuar" : "Pausar"; };
+let down = false;
+const at = (e) => { const r = cv.getBoundingClientRect(); sweep((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
+cv.onpointerdown = (e) => { down = true; try { cv.setPointerCapture(e.pointerId); } catch {} at(e); };
+cv.onpointermove = (e) => { if (down) at(e); }; cv.onpointerup = cv.onpointercancel = () => { down = false; };
+document.addEventListener("visibilitychange", () => { if (document.hidden && audio) sound(false); });
+
+$("png").onclick = () => {
+  const W = 1080, c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = 1350;
+  x.fillStyle = "#0b0c0f"; x.fillRect(0, 0, W, 1350);
+  const im = x.createImageData(W, W); paint(im, W); x.putImageData(im, 0, 150);
+  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#f0ede6"; x.font = '700 50px system-ui,"Segoe UI",sans-serif'; x.fillText("Placas de Chladni", W / 2, 75);
+  x.font = '400 28px system-ui,"Segoe UI",sans-serif'; x.fillStyle = "#a9a9a6"; x.fillText(`${modeText()}   ${nf(hz())} Hz   @mcasalaspro`, W / 2, 1290);
+  c.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `chladni-${S.shape === "q" ? "quadrada" : "redonda"}-${S.m}-${S.n}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
+};
+
+/* ---------- Início: lê o desenho do endereço, se houver ---------- */
+try {
+  const h = new URLSearchParams(location.hash.slice(1)), num = (k, a, b, int) => { const v = parseFloat(h.get(k)); return Number.isFinite(v) ? Math.min(b, Math.max(a, int ? Math.round(v) : v)) : null; };
+  if (h.get("p") === "c") { S.shape = "c"; Object.assign(S, DEF.c); }
+  const q = S.shape === "q"; S.m = num("m", q ? 1 : 0, q ? 15 : 14, !q) ?? S.m; S.n = num("n", 1, q ? 15 : 9, !q) ?? S.n; S.sum = h.get("s") === "1";
+  if (["sand", "vib", "hue"].includes(h.get("c"))) S.color = h.get("c");
+} catch {}
+presets(); go({}); setQty(S.qty);
+let last = performance.now();
+function frame(now) {
+  const f = Math.min(2.5, (now - last) / 16.67); last = now;
+  if (!S.paused) step(f);
+  paint(image, SIZE); ctx.putImageData(image, 0, 0); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

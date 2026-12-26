@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Speed Chess - Precision Logic</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23ffd700'%3E♞%3C/text%3E%3C/svg%3E">
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-color: #1e1e1e;
+            --text-color: #e0e0e0;
+            --board-light: #e8cbaa;
+            --board-dark: #ae7948;
+            --highlight-green: rgba(100, 200, 50, 0.8);
+            --highlight-blue: rgba(50, 150, 220, 0.8);
+            --accent: #ffd700;
+            --accent-grad: linear-gradient(135deg, #ffd700 0%, #d3a109 100%);
+            --error: #ff3333;
+            --slip: #ff9f43; 
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- HEADER --- */
+        .header-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px 0;
+            background: #000;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+            z-index: 50;
+        }
+        .logo-text {
+            font-family: 'Black Ops One', cursive;
+            font-size: 2rem;
+            background: var(--accent-grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 2px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+
+        /* --- LAYOUT DO JOGO --- */
+        .container {
+            display: flex;
+            flex: 1;
+            padding: 20px;
+            gap: 30px;
+            height: calc(100% - 60px);
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .game-area {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .board-wrapper {
+            padding: 12px;
+            background: #3a2516;
+            border-radius: 8px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.7); 
+            transition: box-shadow 0.15s ease-out;
+        }
+
+        .board-container {
+            position: relative;
+            width: 75vh; height: 75vh;
+            max-width: 600px; max-height: 600px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%; height: 100%;
+        }
+
+        .square {
+            display: flex; justify-content: center; align-items: center;
+            position: relative;
+        }
+        
+        .light { background-color: var(--board-light); }
+        .dark { background-color: var(--board-dark); }
+        
+        .square::before {
+            content: ""; position: absolute; top:0; left:0; width:100%; height:100%;
+            background-image: url('https://www.transparenttextures.com/patterns/wood-pattern.png');
+            opacity: 0.3; pointer-events: none;
+        }
+
+        .target-green { background-color: var(--highlight-green) !important; }
+        .target-blue { background-color: var(--highlight-blue) !important; }
+        .is-selected { box-shadow: inset 0 0 0 4px #fff, inset 0 0 20px #ffd700 !important; z-index: 10; }
+
+        .piece-img {
+            width: 85%; height: 85%; z-index: 5; pointer-events: none;
+            filter: drop-shadow(0 5px 3px rgba(0,0,0,0.4));
+        }
+
+        .history-icon {
+            height: 25px;
+            vertical-align: middle;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+        }
+
+        .drag-ghost {
+            position: fixed; width: 70px; height: 70px;
+            pointer-events: none; z-index: 9999; opacity: 0.8;
+            transform: translate(-50%, -50%) scale(1.2);
+        }
+
+        #arrow-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 4;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            flex: 1;
+            background-color: var(--panel-color);
+            padding: 20px;
+            border-radius: 12px;
+            display: flex; flex-direction: column;
+            border: 1px solid #333;
+            max-width: 350px; min-width: 300px;
+        }
+
+        .hud-stats {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #2a2a2a; padding: 15px; border-radius: 8px; text-align: center;
+            border-top: 3px solid #444;
+        }
+        .stat-val { font-size: 2rem; font-family: 'Black Ops One'; margin-top: 5px; color: white; }
+        .stat-label { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        .btn-play {
+            background: var(--accent-grad); color: #000; border: none; padding: 15px;
+            font-size: 1.5rem; font-family: 'Black Ops One'; cursor: pointer;
+            border-radius: 6px; margin-bottom: 20px; transition: transform 0.1s;
+        }
+        .btn-play:active { transform: translateY(4px); }
+        .btn-play:disabled { background: #444; color: #777; cursor: not-allowed; transform: none; }
+
+        .history-box {
+            flex: 1; background: #111; border-radius: 8px; overflow: hidden;
+            display: flex; flex-direction: column;
+        }
+        .table-scroll { flex: 1; overflow-y: auto; }
+        
+        table { width: 100%; border-collapse: collapse; text-align: center; font-size: 0.9rem; }
+        td { padding: 8px; border-bottom: 1px solid #222; color: #ccc; vertical-align: middle; }
+        .row-best { color: #78c832; font-weight: bold; } 
+
+        /* --- RESULT SCREEN (COMPACTED) --- */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 1000;
+            display: none; justify-content: center; align-items: center;
+            flex-direction: column; backdrop-filter: blur(8px);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #exportCard {
+            background: #1a1a1a;
+            width: 350px;
+            padding: 20px; 
+            border-radius: 0; 
+            text-align: center;
+            border: 3px solid var(--accent);
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .challenge-title {
+            font-family: 'Black Ops One', cursive;
+            color: var(--accent);
+            font-size: 1.6rem;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            line-height: 1;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .date-time {
+            font-size: 0.8rem; color: #777; letter-spacing: 1px;
+            border-bottom: 1px solid #333; padding-bottom: 8px; margin-bottom: 5px;
+        }
+
+        .player-name {
+             color:#fff; font-weight:bold; font-size: 1rem;
+        }
+
+        .res-score { font-size: 4.5rem; font-family: 'Black Ops One'; line-height: 1; color: var(--accent); margin: 0; }
+        
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 8px; background: #222; padding: 10px; border-radius: 6px;
+        }
+        .stats-grid div div:first-child { font-size: 0.65rem; color: #aaa; margin-bottom: 2px; }
+        .stats-grid div div:last-child { font-weight: bold; font-size: 1.1rem; color: white; }
+
+        /* LADO A LADO */
+        .analysis-tables-row {
+            display: grid; 
+            grid-template-columns: 1fr 1.2fr;
+            gap: 8px;
+        }
+
+        .analysis-box { background: #252525; padding: 8px; border-radius: 6px; }
+        .analysis-title { font-size: 0.75rem; color: var(--accent); margin-bottom: 5px; text-transform: uppercase; font-weight: bold; border-bottom: 1px solid #444; padding-bottom: 3px; }
+
+        .mini-table { width: 100%; }
+        .mini-table th { font-size: 0.65rem; background: #333; color: #aaa; padding: 3px; }
+        .mini-table td { font-size: 0.75rem; padding: 3px; border-color: #333; }
+        .mini-icon { height: 22px; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
+
+        .calorie-box {
+            font-size: 0.7rem;
+            color: #ccc;
+            background: #222;
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px dashed #555;
+            line-height: 1.3;
+        }
+        .calorie-highlight { color: #78c832; font-weight: bold; }
+
+        .social-footer {
+            margin-top: 5px;
+            font-size: 0.75rem; 
+            color: #888;
+            font-weight: bold;
+            border-top: 1px solid #444;
+            padding-top: 8px;
+            text-transform: uppercase;
+            line-height: 1.3;
+        }
+
+        .footer { position: absolute; bottom: 0; width: 100%; text-align: center; padding: 10px; font-size: 0.8rem; color: #555; }
+        .footer a { color: var(--accent); text-decoration: none; }
+        
+        .countdown { font-size: 15rem; color: var(--accent); font-family: 'Black Ops One'; animation: pulse 0.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        marker { fill: var(--accent); }
+        line { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; opacity: 0.8; }
+
+        /* --- RANKING --- */
+        .footer { box-sizing: border-box; }
+        .back { position: absolute; left: 20px; color: #aaa; text-decoration: none; font-size: 0.9rem; }
+        .back:hover { color: var(--accent); }
+        .board { touch-action: none; }
+        .history-box { min-height: 0; }
+        .sidebar { min-height: 0; margin-bottom: 20px; }
+        .sidebar .rank-box { margin-top: 12px; flex: 1.4; }
+        .rank-head { padding: 10px; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: bold; border-bottom: 1px solid #222; }
+        .rank-head span { color: #999; font-weight: normal; }
+        [data-rank] td { padding: 6px 8px; }
+        [data-rank] td:nth-child(2) { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-rank] td:last-child { text-align: right; font-weight: bold; color: #fff; }
+        [data-rank] tr.eu td { background: rgba(255,215,0,0.15); color: var(--accent); }
+        .result-side { width: 350px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; }
+        .result-side .rank-box { flex: none; border: 1px solid #333; }
+        #rankForm label { display: block; font-size: 0.85rem; color: #bbb; margin-bottom: 6px; }
+        .rank-row { display: flex; gap: 10px; }
+        .rank-row > * { flex: 1; min-width: 0; }
+        #rankName { background: #111; border: 1px solid #555; border-radius: 6px; color: #fff; font: inherit; padding: 10px 12px; user-select: text; }
+        .rank-row #rankSave { flex: none; }
+        .btn-mini { padding: 10px 18px; font-size: 0.95rem; margin: 0; }
+        .btn-dark { background: #333; color: #fff; }
+        #rankMsg { min-height: 1.4em; margin-top: 6px; font-size: 0.85rem; color: #78c832; }
+        #resultOverlay { flex-direction: row; flex-wrap: wrap; gap: 24px; overflow-y: auto; align-content: safe center; }
+        :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        @media (max-width: 800px) {
+            body { height: auto; min-height: 100vh; overflow: auto; }
+            .container { flex-direction: column; height: auto; padding: 12px; gap: 16px; }
+            .board-container { width: calc(100vw - 50px); height: calc(100vw - 50px); }
+            .sidebar { max-width: none; min-width: 0; }
+            .history-box { max-height: 260px; }
+            .logo-text { font-size: 1.4rem; }
+            .footer { position: static; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <a class="back" href="../">Ferramentas</a>
+        <div class="logo-text">SPEED CHESS</div>
+    </div>
+
+    <div class="container">
+        <div class="game-area">
+            <div class="board-wrapper" id="boardWrapper">
+                <div class="board-container">
+                    <svg id="arrow-layer">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
+                                <polygon points="0 0, 4 2, 0 4" />
+                            </marker>
+                        </defs>
+                        <line id="move-arrow" x1="0" y1="0" x2="0" y2="0" visibility="hidden" marker-end="url(#arrowhead)" />
+                    </svg>
+                    <div class="board" id="board"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="hud-stats">
+                <div class="stat-card" style="border-color: var(--accent)">
+                    <div class="stat-label">Pontos</div>
+                    <div class="stat-val" id="score">0</div>
+                </div>
+                <div class="stat-card" style="border-color: #ff6b6b">
+                    <div class="stat-label">Tempo</div>
+                    <div class="stat-val" id="timer">60</div>
+                </div>
+            </div>
+
+            <button class="btn-play" id="startBtn" onclick="startCountdown()">JOGAR</button>
+            <div style="text-align:center; height:20px; color:var(--accent); font-weight:bold; margin-bottom:10px;" id="comboDisplay"></div>
+
+            <div class="history-box">
+                <div style="padding:10px; text-align:center; color:#888; font-size:0.8rem; border-bottom:1px solid #222;">HISTÓRICO (ACERTOS)</div>
+                <div class="table-scroll">
+                    <table id="historyTable"><tbody></tbody></table>
+                </div>
+            </div>
+            <div class="history-box rank-box">
+                <div class="rank-head">RANKING <span data-rank-origem></span></div>
+                <div class="table-scroll"><table><tbody data-rank></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">Criado por <strong>Maurizio Casalaspro</strong> • IG: <a href="https://instagram.com/Mcasalaspro" target="_blank">@Mcasalaspro</a></div>
+
+    <div class="overlay" id="countdownOverlay">
+        <div class="countdown" id="countdownNum">3</div>
+    </div>
+
+    <div class="overlay" id="resultOverlay">
+        <div id="exportCard">
+            
+            <div class="challenge-title">SPEED CHESS CHALLENGE</div>
+            <div class="date-time" id="dateTimeDisplay">--</div>
+            
+            <div id="finalPlayer" class="player-name">Jogador: Você</div>
+            
+            <div class="res-score" id="finalScore">0</div>
+            <div style="color:var(--accent); font-weight:bold; letter-spacing:3px; margin-top:-5px; font-size:0.9rem;">PONTOS</div>
+            
+            <div class="stats-grid">
+                <div>
+                    <div>ACERTOS</div>
+                    <div id="resCorrect">0</div>
+                </div>
+                <div>
+                    <div>PRECISÃO %</div>
+                    <div id="resAccuracy">0%</div>
+                </div>
+                <div>
+                    <div>MOUSE SLIPS</div>
+                    <div id="resSlips" style="color:var(--slip)">0</div>
+                </div>
+                <div>
+                    <div>ERROS</div>
+                    <div id="resErrors" style="color:var(--error)">0</div>
+                </div>
+            </div>
+
+            <div class="analysis-tables-row">
+                <div class="analysis-box">
+                    <div class="analysis-title">Fadiga</div>
+                    <table class="mini-table">
+                        <thead><tr><th>Fase</th><th>ms</th></tr></thead>
+                        <tbody>
+                            <tr><td>0-15s</td><td id="t1">--</td></tr>
+                            <tr><td>15-30s</td><td id="t2">--</td></tr>
+                            <tr><td>30-45s</td><td id="t3">--</td></tr>
+                            <tr><td>45-60s</td><td id="t4">--</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="analysis-box">
+                    <div class="analysis-title">Por Peça</div>
+                    <table class="mini-table">
+                        <thead><tr><th>P</th><th>Qtd</th><th>ms</th></tr></thead>
+                        <tbody id="pieceStatsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="calorie-box" id="resCalories">
+                ...
+            </div>
+
+            <div class="social-footer">
+                Criado por Maurizio Casalaspro
+            </div>
+        </div>
+
+        <div class="result-side">
+            <form id="rankForm">
+                <label for="rankName">Seu nome no ranking</label>
+                <div class="rank-row">
+                    <input id="rankName" maxlength="20" autocomplete="nickname" required>
+                    <button class="btn-play btn-mini" id="rankSave">Salvar</button>
+                </div>
+                <div id="rankMsg" role="status"></div>
+            </form>
+            <div class="history-box rank-box">
+                <div class="rank-head">TOP 10 <span data-rank-origem></span></div>
+                <div class="table-scroll"><table><tbody data-rank></tbody></table></div>
+            </div>
+            <div class="rank-row">
+                <button class="btn-play btn-mini btn-dark" onclick="closeResult()">Jogar novamente</button>
+                <button class="btn-play btn-mini" onclick="saveResult()">Salvar imagem</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="ranking.js"></script>
+    <script>
+        // --- CONFIG ---
+        const gameTime = 60;
+        const PIECES = { w: {}, b: {} };
+        for (const cor of ['w','b']) for (const p of 'RNBQKP') PIECES[cor][p] = `pecas/${cor}${p}.svg`;
+        Object.values(PIECES).forEach(o => Object.values(o).forEach(u => { new Image().src = u; }));
+        const NAMES = { R:'Torre', N:'Cavalo', B:'Bispo', Q:'Dama', K:'Rei', P:'Peão' };
+
+        // --- STATE ---
+        let state = {
+            playing: false, timeLeft: gameTime, score: 0, combo: 0, maxCombo: 0,
+            turn: null, 
+            stats: { correct: 0, slips: 0, errors: 0, totalDistance: 0 },
+            history: [], 
+            waitingSecondClick: false
+        };
+        let intervalId = null;
+
+        let drag = { active: false, startR:-1, startC:-1, startX:0, startY:0, ghost:null };
+
+        // Init
+        const boardEl = document.getElementById('board');
+        const arrow = document.getElementById('move-arrow');
+        createBoard();
+        document.addEventListener('pointermove', onGlobalMove);
+        document.addEventListener('pointerup', onGlobalUp);
+        document.addEventListener('pointercancel', cancelDrag);
+
+        function createBoard() {
+            boardEl.innerHTML = '';
+            for(let r=0; r<8; r++){
+                for(let c=0; c<8; c++){
+                    let sq = document.createElement('div');
+                    sq.className = `square ${(r+c)%2===0?'light':'dark'}`;
+                    sq.dataset.r = r; sq.dataset.c = c; sq.id = `sq-${r}-${c}`;
+                    sq.addEventListener('pointerdown', onSquareDown);
+                    boardEl.appendChild(sq);
+                }
+            }
+        }
+
+        function drawArrow(s, e) {
+            const sSq = document.getElementById(`sq-${s.r}-${s.c}`);
+            const eSq = document.getElementById(`sq-${e.r}-${e.c}`);
+            const bRect = document.getElementById('board').getBoundingClientRect();
+            const sRect = sSq.getBoundingClientRect();
+            const eRect = eSq.getBoundingClientRect();
+
+            const x1 = sRect.left - bRect.left + sRect.width / 2;
+            const y1 = sRect.top - bRect.top + sRect.height / 2;
+            const x2 = eRect.left - bRect.left + eRect.width / 2;
+            const y2 = eRect.top - bRect.top + eRect.height / 2;
+
+            arrow.setAttribute('x1', x1);
+            arrow.setAttribute('y1', y1);
+            arrow.setAttribute('x2', x2);
+            arrow.setAttribute('y2', y2);
+            arrow.style.visibility = 'visible';
+        }
+
+        // --- GAME LOGIC ---
+        function startCountdown() {
+            if(intervalId) clearInterval(intervalId);
+            document.getElementById('startBtn').disabled = true;
+            let c = 3;
+            document.getElementById('countdownOverlay').style.display = 'flex';
+            document.getElementById('countdownNum').innerText = c;
+            
+            let countInt = setInterval(()=>{
+                c--;
+                if(c>0) document.getElementById('countdownNum').innerText = c;
+                else {
+                    clearInterval(countInt);
+                    document.getElementById('countdownNum').innerText = "VAI!";
+                    setTimeout(()=>{ document.getElementById('countdownOverlay').style.display = 'none'; startGame(); }, 500);
+                }
+            }, 800);
+        }
+
+        function startGame() {
+            state = {
+                playing: true, timeLeft: gameTime, score: 0, combo: 0, maxCombo: 0,
+                turn: null, stats: {correct:0, slips:0, errors:0, totalDistance:0},
+                history: [], waitingSecondClick: false
+            };
+            
+            document.querySelector('#historyTable tbody').innerHTML = '';
+            updateHUD();
+            nextTurn();
+
+            if(intervalId) clearInterval(intervalId);
+            intervalId = setInterval(() => {
+                state.timeLeft--;
+                updateHUD();
+                if(state.timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function nextTurn() {
+            if(!state.playing) return;
+            
+            document.querySelectorAll('.square').forEach(s => {
+                s.innerHTML = '';
+                s.className = `square ${(parseInt(s.dataset.r)+parseInt(s.dataset.c))%2===0?'light':'dark'}`;
+            });
+            state.waitingSecondClick = false;
+
+            let valid = false, s, e, type, color;
+            while(!valid) {
+                s = {r: rand(8), c: rand(8)};
+                color = Math.random()>0.5 ? 'w':'b';
+                
+                const keys = Object.keys(PIECES.w);
+                type = keys[rand(keys.length)]; 
+                
+                // Geração específica para PEÃO com probabilidades
+                if(type === 'P') {
+                    const pawnMove = generatePawnMove(color);
+                    if(pawnMove) {
+                        s = pawnMove.start;
+                        e = pawnMove.end;
+                        valid = true;
+                    }
+                } else {
+                    let moves = getMoves(s, type);
+                    
+                    if(['R','B','Q'].includes(type)) {
+                        let longMoves = moves.filter(m => Math.max(Math.abs(m.r-s.r), Math.abs(m.c-s.c)) >= 3);
+                        if(longMoves.length > 0) moves = longMoves;
+                    }
+
+                    if(moves.length) {
+                        e = moves[rand(moves.length)];
+                        valid = true;
+                    }
+                }
+            }
+            
+            state.turn = { start:s, end:e, type:type, color:color, startTime: performance.now() };
+
+            let sSq = document.getElementById(`sq-${s.r}-${s.c}`);
+            let eSq = document.getElementById(`sq-${e.r}-${e.c}`);
+            sSq.classList.add('target-green');
+            eSq.classList.add('target-blue');
+            
+            let img = document.createElement('img');
+            img.src = PIECES[color][type];
+            img.className = 'piece-img';
+            sSq.appendChild(img);
+
+            drawArrow(s, e);
+        }
+
+        // Nova função de geração de movimento de peão
+        function generatePawnMove(color) {
+            const dir = -1; // SEMPRE PARA CIMA
+            const startRank = 6; // Linha 6 (penúltima de baixo)
+            
+            let attempts = 0;
+            while(attempts < 20) {
+                attempts++;
+                const chance = Math.random();
+                const c = rand(8);
+                let s, e;
+
+                // 20% - Movimento Duplo (da linha 6 para 4)
+                if(chance < 0.2) {
+                    s = { r: startRank, c: c };
+                    e = { r: startRank + (2 * dir), c: c };
+                }
+                // 20% - Movimento Simples (da linha 6 para 5)
+                else if(chance < 0.4) {
+                    s = { r: startRank, c: c };
+                    e = { r: startRank + dir, c: c };
+                }
+                // 60% - Outros movimentos (linhas 1 a 5)
+                else {
+                    // Sorteia linha entre 1 e 5 (inclusive)
+                    let r = Math.floor(Math.random() * 5) + 1;
+                    s = { r: r, c: c };
+                    
+                    if(chance < 0.6) {
+                        // 20% Frente
+                        e = { r: r + dir, c: c };
+                    } else if(chance < 0.8) {
+                        // 20% Captura Esq
+                        e = { r: r + dir, c: c - 1 };
+                    } else {
+                        // 20% Captura Dir
+                        e = { r: r + dir, c: c + 1 };
+                    }
+                }
+
+                if(isValid(e.r, e.c)) return { start:s, end:e };
+            }
+            return null; // Fallback
+        }
+
+        function getMoves(p, t) {
+            let m = [];
+            
+            // Lógica do Peão: SEMPRE PARA CIMA
+            if(t === 'P') {
+                const dir = -1; 
+                // Frente 1
+                if(isValid(p.r+dir, p.c)) m.push({r:p.r+dir, c:p.c});
+                // Frente 2 (apenas se estiver na linha 6)
+                if(p.r === 6 && isValid(p.r+(2*dir), p.c)) m.push({r:p.r+(2*dir), c:p.c});
+                // Diagonais
+                if(isValid(p.r+dir, p.c-1)) m.push({r:p.r+dir, c:p.c-1});
+                if(isValid(p.r+dir, p.c+1)) m.push({r:p.r+dir, c:p.c+1});
+                return m;
+            }
+
+            let dirs = {
+                R: [[0,1],[0,-1],[1,0],[-1,0]],
+                B: [[1,1],[1,-1],[-1,1],[-1,-1]],
+                N: [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]],
+                K: [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]
+            };
+            dirs.Q = [...dirs.R, ...dirs.B];
+            let isSlide = ['R','B','Q'].includes(t);
+
+            if(dirs[t]) {
+                dirs[t].forEach(d => {
+                    let r = p.r+d[0], c = p.c+d[1];
+                    if(isSlide) {
+                        while(isValid(r, c)) {
+                            m.push({r,c}); r+=d[0]; c+=d[1];
+                        }
+                    } else {
+                        if(isValid(r, c)) m.push({r,c});
+                    }
+                });
+            }
+            return m;
+        }
+
+        function isValid(r, c) { return r>=0 && r<8 && c>=0 && c<8; }
+
+        // --- INTERACTION ---
+        function onSquareDown(e) {
+            if(!state.playing || e.button) return;
+            e.preventDefault();
+            let r = parseInt(e.currentTarget.dataset.r);
+            let c = parseInt(e.currentTarget.dataset.c);
+
+            if(r === state.turn.start.r && c === state.turn.start.c) {
+                drag.active = true; drag.startR=r; drag.startC=c; drag.startX=e.clientX; drag.startY=e.clientY;
+                return;
+            }
+
+            if(r === state.turn.end.r && c === state.turn.end.c && state.waitingSecondClick) {
+                processSuccess();
+                return;
+            }
+            
+            checkFailure(r, c);
+        }
+
+        function onGlobalMove(e) {
+            if(!drag.active) return;
+            if(!drag.ghost && (Math.abs(e.clientX-drag.startX)>5 || Math.abs(e.clientY-drag.startY)>5)) {
+                let src = document.querySelector(`.square[data-r="${drag.startR}"][data-c="${drag.startC}"] img`);
+                if(src) {
+                    drag.ghost = src.cloneNode(true);
+                    drag.ghost.className = 'drag-ghost';
+                    document.body.appendChild(drag.ghost);
+                }
+            }
+            if(drag.ghost) { drag.ghost.style.top = e.clientY+'px'; drag.ghost.style.left = e.clientX+'px'; }
+        }
+
+        function cancelDrag() {
+            if(drag.ghost) { drag.ghost.remove(); drag.ghost = null; }
+            drag.active = false;
+        }
+
+        function onGlobalUp(e) {
+            if(!state.playing || !drag.active) return;
+            let wasDrag = !!drag.ghost;
+            if(drag.ghost) { drag.ghost.remove(); drag.ghost = null; }
+            drag.active = false;
+
+            let el = document.elementFromPoint(e.clientX, e.clientY);
+            let sq = el ? el.closest('.square') : null;
+
+            if(wasDrag) {
+                if(sq) {
+                    let r = parseInt(sq.dataset.r), c = parseInt(sq.dataset.c);
+                    if(r===state.turn.end.r && c===state.turn.end.c) processSuccess();
+                    else if(r!==state.turn.start.r || c!==state.turn.start.c) checkFailure(r, c);
+                }
+            } else {
+                let sSq = document.getElementById(`sq-${state.turn.start.r}-${state.turn.start.c}`);
+                if(!state.waitingSecondClick) {
+                    state.waitingSecondClick = true;
+                    sSq.classList.add('is-selected');
+                } else {
+                    state.waitingSecondClick = false;
+                    sSq.classList.remove('is-selected');
+                }
+            }
+        }
+
+        // --- RESULT PROCESSING ---
+        function processSuccess() {
+            let time = Math.round(performance.now() - state.turn.startTime);
+            
+            let bonus = 20 + (state.combo * 10);
+            if(bonus > 100) bonus = 100; 
+            state.score += bonus;
+
+            state.combo++; if(state.combo > state.maxCombo) state.maxCombo = state.combo;
+            state.stats.correct++;
+
+            let dr = Math.abs(state.turn.end.r - state.turn.start.r);
+            let dc = Math.abs(state.turn.end.c - state.turn.start.c);
+            state.stats.totalDistance += Math.max(dr, dc);
+
+            recordHistory(time, 'ok');
+            updateHUD();
+            nextTurn();
+        }
+
+        function checkFailure(r, c) {
+            let validMoves = getMoves(state.turn.start, state.turn.type); 
+            let isLegalMove = validMoves.some(m => m.r === r && m.c === c);
+
+            if(isLegalMove) {
+                state.stats.slips++;
+                state.score -= 5;
+                recordHistory(0, 'slip');
+                visualFeedback(true); 
+            } else {
+                state.stats.errors++;
+                state.score -= 10;
+                recordHistory(0, 'error');
+                visualFeedback(false); 
+            }
+            state.combo = 0;
+            let sSq = document.querySelector('.is-selected');
+            if(sSq) sSq.classList.remove('is-selected');
+            state.waitingSecondClick = false;
+            updateHUD();
+        }
+
+        function visualFeedback(isSlip) {
+            let b = document.getElementById('boardWrapper');
+            let color = isSlip ? 'orange' : '#ff3333';
+            b.style.boxShadow = `0 0 50px 10px ${color}`;
+            setTimeout(() => { b.style.boxShadow = '0 10px 40px rgba(0,0,0,0.7)'; }, 250);
+        }
+
+        function recordHistory(time, status) {
+            let phase = '';
+            if(state.timeLeft > 45) phase = 'q1';
+            else if(state.timeLeft > 30) phase = 'q2';
+            else if(state.timeLeft > 15) phase = 'q3';
+            else phase = 'q4';
+
+            let entry = {
+                type: state.turn.type,
+                color: state.turn.color,
+                time: time,
+                status: status,
+                phase: phase
+            };
+            state.history.push(entry);
+
+            if(status === 'ok') {
+                let tb = document.querySelector('#historyTable tbody');
+                let tr = document.createElement('tr');
+                let iconUrl = PIECES[entry.color][entry.type];
+                tr.innerHTML = `<td><img src="${iconUrl}" class="history-icon"></td><td class="row-best">${time}ms</td>`;
+                tb.prepend(tr);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('score').innerText = state.score;
+            document.getElementById('timer').innerText = state.timeLeft;
+            document.getElementById('comboDisplay').innerText = state.combo > 1 ? `COMBO x${state.combo}!` : '';
+        }
+
+        function endGame() {
+            state.playing = false;
+            cancelDrag();
+            state.score = Math.round(state.score);
+            if(intervalId) clearInterval(intervalId);
+            arrow.style.visibility = 'hidden';
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.','').toUpperCase();
+            const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('dateTimeDisplay').innerText = `${dateStr} • ${timeStr}`;
+
+            const phases = ['q1','q2','q3','q4'];
+            phases.forEach((p, idx) => {
+                let moves = state.history.filter(h => h.phase === p && h.status === 'ok');
+                let avg = moves.length ? Math.round(moves.reduce((a,b)=>a+b.time,0)/moves.length) : '--';
+                document.getElementById(`t${idx+1}`).innerText = avg !== '--' ? avg + 'ms' : '--';
+            });
+
+            // Peças Stats
+            let tbody = document.getElementById('pieceStatsBody');
+            tbody.innerHTML = '';
+            let pieces = ['P','N','B','R','Q','K']; 
+            pieces.forEach(k => {
+                let moves = state.history.filter(h => h.type === k && h.status === 'ok');
+                let count = moves.length;
+                if(count > 0 || state.history.some(h => h.type === k)) {
+                    let avg = count ? Math.round(moves.reduce((a,b)=>a+b.time,0)/count) : '--';
+                    let iconUrl = PIECES['w'][k];
+                    tbody.innerHTML += `<tr><td><img src="${iconUrl}" class="mini-icon"></td><td>${count}</td><td>${avg}</td></tr>`;
+                }
+            });
+
+            document.getElementById('finalScore').innerText = state.score;
+            document.getElementById('resCorrect').innerText = state.stats.correct;
+            document.getElementById('resSlips').innerText = state.stats.slips;
+            document.getElementById('resErrors').innerText = state.stats.errors;
+            
+            const totalAttempts = state.stats.correct + state.stats.slips + state.stats.errors;
+            const accuracy = totalAttempts > 0 ? Math.round((state.stats.correct / totalAttempts) * 100) : 0;
+            document.getElementById('resAccuracy').innerText = accuracy + '%';
+
+            // Calorie Calc
+            const X = state.stats.correct;
+            const D = state.stats.totalDistance;
+            const C = 0.0005 * X * (6 + 6 * (0.05 * D));
+            const cFixed = C < 0.01 ? C.toFixed(4) : C.toFixed(3);
+            
+            const calText = `Você moveu <span class="calorie-highlight">${X}</span> peças por <span class="calorie-highlight">${D}</span> casas,<br>gastando um total de <span class="calorie-highlight">${cFixed}</span> calorias.`;
+            document.getElementById('resCalories').innerHTML = calText;
+
+            document.getElementById('resultOverlay').style.display = 'flex';
+            Ranking.novoResultado({ score: state.score, acertos: state.stats.correct, precisao: accuracy });
+        }
+
+        function closeResult() {
+            document.getElementById('resultOverlay').style.display = 'none';
+            document.getElementById('startBtn').disabled = false;
+            createBoard();
+        }
+
+        function saveResult() {
+            const card = document.getElementById('exportCard');
+            html2canvas(card, { backgroundColor: "#1a1a1a", scale: 2 }).then(canvas => {
+                let a = document.createElement('a');
+                a.download = 'SpeedChess_Story.png';
+                a.href = canvas.toDataURL();
+                a.click();
+            });
+        }
+
+        function rand(m) { return Math.floor(Math.random()*m); }
+        window.onresize = ()=>{ if(state.playing && state.turn) drawArrow(state.turn.start, state.turn.end); };
+    </script>
+</body>
+</html>

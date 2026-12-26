@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Fita de Möbius | Laboratório topológico</title>
+<style>
+:root{color-scheme:dark;--bg:#14161c;--panel:#1d2029;--ink:#eef0f5;--dim:#a8afc0;--line:#363b49;--a:#ff5277;--b:#35c4dc}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-columns:360px minmax(0,1fr);background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+aside{background:var(--panel);padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+aside a{color:var(--dim)}h1{font-size:25px;line-height:1.15;margin:4px 0 0}p{margin:0}
+fieldset{border:0;padding:0;margin:0}legend,.lb{font-weight:650;padding:0;margin-bottom:8px;display:flex;justify-content:space-between;width:100%}
+.seg{display:flex;gap:6px}.seg label{flex:1;position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:42px;border:1px solid var(--line);border-radius:8px;text-align:center;font-size:14px;line-height:1.2;padding:4px}
+.seg input:checked+span{background:var(--ink);color:#14161c;border-color:var(--ink);font-weight:650}
+.seg input:focus-visible+span,button:focus-visible,a:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--a);height:28px;margin:0;display:block}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:6px 10px}
+button:hover{border-color:var(--ink)}button.go{background:var(--a);border-color:var(--a);color:#1a0a0f}
+.ck{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.ck input{width:18px;height:18px;accent-color:var(--a)}
+#facts{border-top:1px solid var(--line);padding-top:18px;display:grid;gap:10px}
+#facts dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0;gap:8px}#facts dt{color:var(--dim);font-size:13px}#facts dd{margin:0;font-size:24px;font-weight:700;line-height:1.2}
+#facts dl div:last-child dd{font-size:18px;line-height:29px}#cutTxt{color:var(--dim)}
+main{position:relative;min-width:0;min-height:0}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#say{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel);padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);width:max-content;text-align:center}#say:empty{display:none}
+@media(max-width:800px){body{height:auto;grid-template-columns:1fr}main{order:-1;height:58vh;position:sticky;top:0;z-index:1}aside{overflow:visible}}
+</style>
+</head>
+<body>
+<aside>
+ <header><a href="../">Ferramentas</a><h1>Fita de Möbius</h1></header>
+ <fieldset><legend>Meias-voltas antes de colar</legend><div class="seg" id="twist"></div></fieldset>
+ <fieldset><legend>Cortar ao longo da fita</legend><div class="seg" id="cut">
+  <label><input type="radio" name="c" value="0" checked><span>Sem corte</span></label>
+  <label><input type="radio" name="c" value="2"><span>No meio</span></label>
+  <label><input type="radio" name="c" value="3"><span>A um terço</span></label></div></fieldset>
+ <div id="sepW" hidden><label class="lb" for="sep">Separar os pedaços</label><input type="range" id="sep" min="0" max="1" step="0.01" value="0.6"></div>
+ <div><label class="lb" for="wid">Largura da fita</label><input type="range" id="wid" min="0.4" max="1.5" step="0.01" value="1.1"></div>
+ <div><button class="go" id="ant" style="width:100%">Soltar a formiga</button>
+  <label class="ck" style="margin-top:8px"><input type="checkbox" id="two"> Pintar cada lado de uma cor</label>
+  <label class="ck"><input type="checkbox" id="spin"> Girar sozinha</label></div>
+ <div class="row"><button id="view">Centralizar</button><button id="png">Salvar imagem</button></div>
+ <section id="facts" aria-live="polite">
+  <dl><div><dt>Lados</dt><dd id="fS"></dd></div><div><dt>Bordas</dt><dd id="fB"></dd></div><div><dt>Orientável</dt><dd id="fO"></dd></div></dl>
+  <p id="about"></p><p id="cutTxt"></p>
+ </section>
+</aside>
+<main id="stage"><div id="say" role="status"></div></main>
+<script src="three.min.js"></script>
+<script>
+(() => {
+const $ = (i) => document.getElementById(i), stage = $("stage"), TAU = Math.PI * 2, R = 3, NU = 240, NV = 8;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("twist").innerHTML = [0, 1, 2, 3, 4].map((k) => `<label><input type="radio" name="t" value="${k}"${k === 1 ? " checked" : ""} aria-label="${k} meias-voltas"><span>${k}</span></label>`).join("");
+
+/* ---------- Estado ---------- */
+// k = meias-voltas escolhidas; kNow, sepNow = valores animados
+const S = { k: 1, kNow: 1, cut: 0, sep: 0.6, sepNow: 0, w: 1.1, ant: false, u: 0 };
+
+/* ---------- Cena ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch { $("say").textContent = "Este navegador está sem suporte a WebGL, necessário para o 3D."; return; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x14161c);
+renderer.domElement.setAttribute("role", "img");
+renderer.domElement.setAttribute("aria-label", "Modelo 3D da fita. Arraste para girar e use a roda para aproximar.");
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+camera.up.set(0, 0, 1);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 5, maxDistance: 30, autoRotateSpeed: 1.2 });
+scene.add(new THREE.HemisphereLight(0xffffff, 0x50586c, 2.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(5, -8, 12); scene.add(sun);
+function home() { const a = camera.aspect; camera.position.set(1.5, -8.6, 7.6).multiplyScalar(Math.max(1, 1.25 / a)); controls.target.set(0, 0, 0); }
+
+/* ---------- Matemática da fita ---------- */
+// Ponto em u (volta) e v (largura, -1 a 1), afastado d da superfície na direção da normal.
+const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3();
+function normal(u, v) {
+  const t = S.kNow / 2, c = Math.cos(t * u), s = Math.sin(t * u), cu = Math.cos(u), su = Math.sin(u), V = v * S.w, r = R + V * c;
+  A.set(-V * t * s * cu - r * su, -V * t * s * su + r * cu, V * t * c); // derivada em u
+  B.set(c * cu, c * su, s);                                             // derivada em v
+  return N.crossVectors(B, A).normalize();
+}
+function point(u, v, d, out) {
+  const t = S.kNow / 2, V = v * S.w, r = R + V * Math.cos(t * u);
+  normal(u, v);
+  return out.set(r * Math.cos(u), r * Math.sin(u), V * Math.sin(t * u)).addScaledVector(N, d);
+}
+
+/* Faixas: [v inicial, v final, sinal do afastamento, cor]. Pedaços ligados têm a mesma cor.
+   Afastar v>0 por +d e v<0 por -d fecha certo na emenda também com torção ímpar. */
+function strips() {
+  const odd = S.k % 2, g = 0.03 * S.sepNow + (S.cut ? 0.012 : 0);
+  if (S.cut === 2) return [[-1, -g, -1, 0], [g, 1, 1, odd ? 0 : 1]];
+  if (S.cut === 3) return [[-1, -1 / 3 - g, -1, 0], [-1 / 3 + g, 1 / 3 - g, 0, 1], [1 / 3 + g, 1, 1, odd ? 0 : 2]];
+  return [[-1, 1, 0, 0]];
+}
+const offset = (sign) => sign * S.sepNow * 0.55;
+
+/* ---------- Malhas ---------- */
+const COLORS = [0xff5277, 0x35c4dc, 0xf6c445], OTHER = 0xf1ede4;
+const index = [];
+for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; index.push(a, b + 1, b, a, a + 1, b + 1); }
+const pool = [0, 1, 2].map(() => {
+  const g = new THREE.BufferGeometry(), n = (NU + 1) * (NV + 1);
+  for (const k of ["position", "normal"]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setIndex(index);
+  const mat = (side) => new THREE.MeshStandardMaterial({ side, roughness: 0.55, metalness: 0 });
+  const front = new THREE.Mesh(g, mat(THREE.FrontSide)), back = new THREE.Mesh(g, mat(THREE.BackSide));
+  const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NU * 4 * 3), 3));
+  const edge = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+  const group = new THREE.Group(); group.add(front, back, edge); scene.add(group);
+  group.traverse((o) => { o.frustumCulled = false; });
+  return { g, eg, front, back, group };
+});
+const P = new THREE.Vector3();
+function build() {
+  const list = strips();
+  pool.forEach((m, q) => {
+    m.group.visible = q < list.length;
+    if (q >= list.length) return;
+    const [v0, v1, sign, color] = list[q], d = offset(sign), pos = m.g.attributes.position, nor = m.g.attributes.normal, e = m.eg.attributes.position;
+    let n = 0;
+    for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++, n++) {
+      point((i / NU) * TAU, v0 + ((v1 - v0) * j) / NV, d, P);
+      pos.setXYZ(n, P.x, P.y, P.z); nor.setXYZ(n, N.x, N.y, N.z);
+    }
+    n = 0;
+    for (const j of [0, NV]) for (let i = 0; i < NU; i++) for (const s of [0, 1]) { const a = (i + s) * (NV + 1) + j; e.setXYZ(n++, pos.getX(a), pos.getY(a), pos.getZ(a)); }
+    pos.needsUpdate = nor.needsUpdate = e.needsUpdate = true;
+    m.front.material.color.set(COLORS[color]);
+    m.back.material.color.set($("two").checked ? OTHER : COLORS[color]);
+  });
+  trail();
+}
+
+/* ---------- Formiga e rastro ---------- */
+const ant = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.4 });
+[[-0.17, 0.12], [0, 0.085], [0.14, 0.1]].forEach(([x, r]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), black); b.position.set(x, 0, 0.15); ant.add(b); });
+for (const x of [-0.07, 0, 0.07]) for (const y of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22), black); l.position.set(x, y * 0.11, 0.1); l.rotation.x = y * 0.9; ant.add(l); }
+const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7), white); rod.rotation.x = Math.PI / 2; rod.position.z = 0.55;
+const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 16), white); tip.rotation.x = Math.PI / 2; tip.position.z = 0.98;
+ant.add(rod, tip); ant.scale.setScalar(1.25); ant.visible = false; scene.add(ant);
+const NT = 480, tg = new THREE.BufferGeometry();
+tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array((NT + 1) * 6), 3));
+{ const t = []; for (let i = 0; i < NT; i++) { const a = i * 2; t.push(a, a + 2, a + 3, a, a + 3, a + 1); } tg.setIndex(t); }
+const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+track.frustumCulled = false; track.visible = false; scene.add(track);
+
+// linha em que a formiga anda; em duas voltas de uma fita ímpar, v vira -v sozinho pela equação
+const lane = () => (S.cut === 2 ? { v: 0.5, d: offset(1) } : { v: 0, d: 0 });
+const laps = () => (S.k % 2 ? 2 : 1);
+function trail() {
+  const { v, d } = lane(), p = tg.attributes.position, h = 0.035 / S.w;
+  for (let i = 0; i <= NT; i++) for (const s of [0, 1]) { point((i / NT) * laps() * TAU, v + (s ? h : -h), d + 0.02, P); p.setXYZ(i * 2 + s, P.x, P.y, P.z); }
+  p.needsUpdate = true;
+}
+const X = new THREE.Vector3(), Y = new THREE.Vector3(), M = new THREE.Matrix4();
+function moveAnt(dt) {
+  const total = laps() * TAU, before = S.u;
+  S.u += dt * 0.9;
+  const end = S.u >= total; if (end) S.u -= total;
+  const { v, d } = lane();
+  point(S.u, v, d, ant.position); X.copy(A).normalize(); const z = N.clone();
+  M.makeBasis(X, Y.crossVectors(z, X), z); ant.quaternion.setFromRotationMatrix(M);
+  tg.setDrawRange(0, Math.floor((S.u / total) * NT) * 6);
+  if (end) say(laps() === 2 ? "Duas voltas: ela percorreu tudo, sem cruzar nenhuma borda, e voltou ao começo." : "Uma volta: ela voltou ao começo do mesmo lado. O outro lado continua limpo.");
+  else if (laps() === 2 && before < TAU && S.u >= TAU) say(S.cut === 2 ? "Uma volta: ela ainda não chegou ao começo. A fita cortada ficou com o dobro do comprimento." : "Uma volta: mesmo ponto, mas do outro lado, de cabeça para baixo.");
+}
+let sayT; function say(t) { $("say").textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(() => { $("say").textContent = ""; }, 5000); }
+function setAnt(on) {
+  S.ant = on; S.u = 0; ant.visible = track.visible = on; tg.setDrawRange(0, 0);
+  $("ant").textContent = on ? "Tirar a formiga" : "Soltar a formiga"; say(on ? "A seta mostra que lado é “para cima” para ela." : "");
+}
+
+/* ---------- Textos ---------- */
+function facts() {
+  const k = S.k, odd = k % 2 === 1, mv = (n) => (n === 0 ? "sem torção" : n === 1 ? "com 1 meia-volta" : `com ${n} meias-voltas`);
+  $("fS").textContent = $("fB").textContent = odd ? 1 : 2; $("fO").textContent = odd ? "Não" : "Sim";
+  $("about").textContent = k === 0 ? "Um anel comum, com um lado de dentro e outro de fora." : k === 1 ? "A fita de Möbius: um lado só e uma borda só." : odd ? "Também tem um lado só, como toda fita com número ímpar de meias-voltas." : "Está torcida, mas o número par de meias-voltas mantém dois lados separados.";
+  $("cutTxt").textContent = !S.cut ? "Escolha um corte e tente adivinhar quantos pedaços saem." :
+    S.cut === 2 ? (odd ? `Continua um pedaço só: uma fita com o dobro do comprimento, ${mv(2 * k + 2)}.` : `Saem 2 fitas iguais, ${mv(k)}, ${k ? "presas uma na outra" : "soltas"}.`)
+    : odd ? `Saem 2 pedaços presos um no outro: a faixa do meio, ${mv(k)}, e outra com o dobro do comprimento, ${mv(2 * k + 2)}.` : `Saem 3 fitas, ${mv(k)}, ${k ? "presas umas nas outras" : "soltas"}.`;
+  $("sepW").hidden = !S.cut;
+}
+
+/* ---------- Controles ---------- */
+$("twist").onchange = (e) => { S.k = +e.target.value; if (reduce) S.kNow = S.k; if (S.ant) setAnt(true); facts(); build(); };
+$("cut").onchange = (e) => { const had = S.cut; S.cut = +e.target.value; if (!had) S.sepNow = 0; if (S.ant) setAnt(true); facts(); build(); };
+$("sep").oninput = (e) => { S.sep = +e.target.value; };
+$("wid").oninput = (e) => { S.w = +e.target.value; build(); };
+$("two").onchange = () => { build(); if ($("two").checked) say(S.k % 2 ? "As cores se chocam na emenda: não dá para pintar dois lados se só existe um." : "As cores não se encontram: são mesmo dois lados."); };
+$("spin").onchange = (e) => { controls.autoRotate = e.target.checked; };
+$("ant").onclick = () => setAnt(!S.ant);
+$("view").onclick = home;
+$("png").onclick = () => { renderer.render(scene, camera); const a = document.createElement("a"); a.download = "fita-de-mobius.png"; a.href = renderer.domElement.toDataURL("image/png"); a.click(); };
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+new ResizeObserver(resize).observe(stage);
+
+/* ---------- Laço ---------- */
+let last = performance.now();
+function near(a, b, dt) { return Math.abs(a - b) < 0.002 || reduce ? b : a + (b - a) * (1 - Math.exp(-5 * dt)); }
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const target = S.cut ? S.sep : 0;
+  if (S.kNow !== S.k || S.sepNow !== target) { S.kNow = near(S.kNow, S.k, dt); S.sepNow = near(S.sepNow, target, dt); build(); }
+  if (S.ant && S.kNow === S.k) moveAnt(dt);
+  controls.update(dt); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+resize(); home(); facts(); build(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
