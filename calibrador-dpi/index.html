@@ -66,7 +66,7 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 @media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band card" id="hist" hidden>
- <h2>Suas baterias</h2>
+ <h2>Suas baterias</h2><p id="homeRec" style="margin-top:10px;font-size:17px"></p>
  <svg class="scale" id="scaleHome" width="100%" height="230" role="img" aria-label="Pontuação por DPI"></svg>
  <table><thead><tr><th>Quando</th><th>DPI</th><th>Pontos</th><th></th></tr></thead><tbody id="rows"></tbody></table>
  <button id="wipe" style="margin-top:18px">Apagar tudo e recomeçar</button>
@@ -176,6 +176,27 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
    <button class="link" id="toHome">Voltar ao início</button></div>
   <figure style="margin:0"><svg id="paths" role="img" aria-label="Seus movimentos até o alvo, sobrepostos"></svg><figcaption class="small" id="pcap"></figcaption></figure>
  </div></section>
+ <style>
+#win{background:var(--soft)}#win .g{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px)}
+#winDpi{font-size:clamp(64px,11vw,124px);font-weight:900;font-stretch:115%;line-height:.95;font-variant-numeric:tabular-nums;margin-top:10px}#winDpi small{font-size:.3em;margin-left:.25em}
+#win .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+#cmd,#undo{display:block;margin:0;padding:14px;background:#08161b;color:#eefaff;border-radius:4px;font:14px/1.5 Consolas,"Cascadia Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto}
+#win .rowb{margin-top:14px;align-items:center}#win ol{margin:0 0 14px;padding-left:20px}#win h2+p,#win p+p,#win details{margin-top:10px}
+@media(max-width:760px){#win .g{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){#win .f{grid-template-columns:minmax(0,1fr)}}
+</style>
+ <section class="band" id="win"><div class="g">
+  <div><h2 id="winT"></h2><div id="winDpi"></div><p id="winNow"></p></div>
+  <div><h2>Aplicar no Windows pelo PowerShell</h2>
+   <p>O DPI fica gravado dentro do mouse, e nenhum comando do Windows consegue mudá-lo em qualquer modelo. Este comando ajusta a velocidade do ponteiro para dar o mesmo resultado na tela e desliga a aceleração.</p>
+   <div class="f"><label>DPI gravado no mouse<input id="hw" type="number" inputmode="numeric" min="100" max="26000"></label>
+   <label>Velocidade do ponteiro antes de usar o comando<select id="base"></select></label></div>
+   <p id="winFit" role="status"></p>
+   <div id="cmdBox"><ol style="margin-top:14px"><li>Clique com o botão direito no menu Iniciar e abra “Terminal (Administrador)” ou “Windows PowerShell (Admin)”.</li><li>Cole o comando e aperte Enter. Vale na hora, sem reiniciar.</li></ol>
+   <code id="cmd" tabindex="0" aria-label="Comando do PowerShell"></code>
+   <div class="rowb"><button class="go" id="copyCmd">Copiar comando</button></div></div>
+   <details><summary>Voltar à velocidade de antes</summary><code id="undo" tabindex="0" aria-label="Comando para desfazer"></code><div class="rowb"><button id="copyUndo">Copiar comando para desfazer</button></div></details>
+   <p class="small">O padrão do Windows é 10. Se não souber a velocidade atual, rode <b>(Get-ItemProperty 'HKCU:\Control Panel\Mouse').MouseSensitivity</b> no PowerShell. O ajuste vale para o usuário que abriu a janela. Jogos que leem o mouse diretamente ignoram essa velocidade: neles, mude a sensibilidade do jogo ou o DPI no programa do fabricante.</p>
+  </div></div></section>
  <section class="band card"><h2>O que o seu movimento mostrou</h2>
   <div class="sig" style="border:0;padding-bottom:0"><span class="hideS"></span><span class="hideS"></span><div class="ends"><span>Aumentar DPI</span><span>Diminuir DPI</span></div></div>
   <div id="sigs"></div></section>
@@ -187,7 +208,7 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
   <details style="margin-top:20px"><summary>Como mudar o DPI</summary><ul>
    <li>Pelo programa do fabricante (Logitech G Hub, Razer Synapse, SteelSeries GG e outros), que costuma aceitar passos de 50.</li>
    <li>Pelo botão de DPI do mouse, que alterna valores fixos. Nesse caso escolha “Só valores fixos” no início.</li>
-   <li>Sem nenhum dos dois, mude a velocidade do ponteiro no sistema. O efeito na tela é parecido, mas a caixa de DPI vira só um número de referência: aumente ou reduza na mesma proporção.</li></ul></details>
+   <li>Sem nenhum dos dois, mude a velocidade do ponteiro no sistema. No Windows, use o comando do PowerShell mostrado acima. O efeito na tela é parecido, mas a caixa de DPI vira só um número de referência: aumente ou reduza na mesma proporção.</li></ul></details>
  </section>
 </main>
 
@@ -307,6 +328,7 @@ try{window.claude?.hot?.snapshot(()=>S)}catch{}
 const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,4500)};
 const fixed=()=>$('mode').value==='list'?$('list').value.split(/[^\d]+/).map(Number).filter(n=>n>=100&&n<=26000):null;
 
+const headline=rec=>rec.done?'Seu mouse deveria estar em':'Por enquanto, seu mouse deveria estar em';
 /* ---------- Tela inicial ---------- */
 const FIELDS=['dpi','focus','mode','list','theme','bsize'];
 FIELDS.forEach(k=>{if(S.cfg[k]!=null)$(k).value=S.cfg[k]});
@@ -330,6 +352,7 @@ function home(){
  $('res').hidden=true;$('play').hidden=true;$('home').hidden=false;const h=S.runs.length>0;$('hist').hidden=!h;
  $('start').textContent=h?'Começar próxima bateria':'Começar bateria';
  if(h){const rec=core.recommend(S.runs,fixed());scale($('scaleHome'),rec);
+  $('homeRec').innerHTML=`${headline(rec)} <b>${rec.dpi} DPI</b>.`;
   $('rows').innerHTML=S.runs.map((r,i)=>`<tr><td>${new Date(r.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${+r.dpi}</b></td><td>${fmt(r.score)}</td><td style="text-align:right"><button class="x" data-i="${i}" aria-label="Remover bateria de ${+r.dpi} DPI">Remover</button></td></tr>`).reverse().join('')}
  scrollTo(0,0);
 }
@@ -469,8 +492,30 @@ function results(){
  $('advLead').textContent=rc>2?`Você fez ${rc} baterias na última hora. Pare uns cinco minutos, levante e solte os ombros: o cansaço muda o resultado.`:'Experimente na próxima bateria, junto com o DPI sugerido.';
  $('tests').innerHTML=Object.keys(NM).filter(k=>r.pts[k]!=null).map(k=>{const g=r.G[k],d=k==='rastreio'?`${Math.round(g.on*100)}% do tempo no alvo`:`${Math.round((1-g.err)*100)}% de acerto, ${f1(g.mt)} s por movimento`;return`<div class="t"><b>${NM[k]}</b><b>${fmt(r.pts[k])}</b><span class="small" style="grid-column:1/-1">${d}</span><div class="b"><i style="width:${Math.min(100,r.pts[k])}%"></i></div></div>`}).join('');
  $('scaleNote').textContent=S.runs.length<2?'Com a segunda bateria começa a comparação entre DPIs.':'Média das baterias em cada DPI. O ponto dourado é o melhor.';
+ $('hw').value=S.win?.hw||r.dpi;$('base').value=S.win?.base||10;win();
  draw();scrollTo(0,0);
 }
+/* ---------- Comando do Windows ---------- */
+/* fator de cada posição (1 a 20) da velocidade do ponteiro, com a aceleração desligada */
+const MULT=[,1/32,1/16,1/8,1/4,3/8,1/2,5/8,3/4,7/8,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3,3.25,3.5];
+$('base').innerHTML=MULT.map((m,i)=>`<option value="${i}">${i}${i===10?' (padrão)':''}</option>`).join('');
+const psCmd=(v,acel)=>`$m=Add-Type -PassThru -Namespace Calibrador -Name Ponteiro -MemberDefinition '[DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]public static extern bool Vel(uint a,uint b,IntPtr v,uint f);[DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]public static extern bool Acel(uint a,uint b,int[] v,uint f);[DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]public static extern bool Ler(uint a,uint b,out int v,uint f);'; ${acel?'[void]$m::Acel(4,0,[int[]](0,0,0),3); ':''}[void]$m::Vel(0x71,0,[IntPtr]${v},3); $v=0; [void]$m::Ler(0x70,0,[ref]$v,0); "Velocidade do ponteiro: $v de 20"`;
+let reach=0;
+function win(){
+ const r=S.runs[S.runs.length-1];if(!r)return;const rec=core.recommend(S.runs,fixed()),hw=+$('hw').value,base=+$('base').value||10,T=rec.dpi;
+ $('winT').textContent=headline(rec);$('winDpi').innerHTML=`${T}<small>DPI</small>`;
+ $('winNow').textContent=r.dpi===T?`É o mesmo valor da última bateria.`:`Na última bateria você usou ${r.dpi}. ${T>r.dpi?'Aumente':'Reduza'} ${Math.round(Math.abs(T/r.dpi-1)*100)}%.`;
+ const ok=hw>=100&&hw<=26000;$('cmdBox').hidden=!ok;if(!ok){$('winFit').textContent='Escreva o DPI gravado no mouse para montar o comando.';return}
+ const eff=i=>hw*MULT[i]/MULT[base];let n=1;for(let i=2;i<=20;i++)if(Math.abs(Math.log(eff(i)/T))<Math.abs(Math.log(eff(n)/T)))n=i;
+ reach=Math.round(eff(n));const off=Math.abs(reach/T-1);
+ $('winFit').innerHTML=`Velocidade <b>${n} de 20</b>, que equivale a <b>${reach} DPI</b>.`+(off>.005?` É o passo do Windows mais próximo de ${T}.`:'')+(reach===r.dpi&&T!==r.dpi?' É o que você já usa: o Windows não tem um passo mais perto. Para chegar ao valor exato, mude o DPI no programa do fabricante.':'')+(n>10?' Acima de 10 o ponteiro pula pixels: se o mouse aceitar, prefira aumentar o DPI nele.':'');
+ $('cmd').textContent=psCmd(n,true);$('undo').textContent=psCmd(base,false);
+}
+const keepWin=()=>{S.win={hw:+$('hw').value,base:+$('base').value};save()};
+for(const k of['hw','base'])$(k).addEventListener('input',()=>{win();if(+$('hw').value>=100)keepWin()});
+const copy=async(id,msg)=>{try{await navigator.clipboard.writeText($(id).textContent);toast(msg);return true}catch{const g=getSelection();g.removeAllRanges();const q=document.createRange();q.selectNodeContents($(id));g.addRange(q);toast('Comando selecionado. Aperte Ctrl+C para copiar.');return true}};
+$('copyCmd').onclick=async()=>{keepWin();const d=core.clamp(reach,100,26000);$('ndpi').value=d;await copy('cmd',`Comando copiado. A próxima bateria já ficou marcada como ${d} DPI.`)};
+$('copyUndo').onclick=()=>copy('undo','Comando para desfazer copiado.');
 function draw(){
  const has=S.runs.length>0;if(!has)return;const rec=core.recommend(S.runs,fixed());
  if(!$('home').hidden)scale($('scaleHome'),rec);if($('res').hidden)return;scale($('scaleRes'),rec);
